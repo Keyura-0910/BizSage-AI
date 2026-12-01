@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy.orm import Session
 from database import get_db
-from models import Business, User
+from models import Business, User, DeletionLog
 from routes.auth import get_current_user_dep
 from routes.receipts import resolve_user_business
 from services import analytics as svc
@@ -49,6 +49,7 @@ def _build_dashboard_payload(
         "daily_expenses": svc.get_daily_expenses(db, business_id, series_days, start_date, end_date),
         "sales_by_category": svc.get_sales_by_category(db, business_id, period_days, start_date, end_date),
         "expense_by_category": svc.get_expense_by_category(db, business_id, period_days, start_date, end_date),
+        "recent_deletions": svc.get_recent_deletions(db, business_id, limit=10),
     }
 
 
@@ -241,3 +242,15 @@ def analytics_products(
         "revenue_by_product": svc.get_revenue_by_product(db, biz.id, period_days, start_date=start_date, end_date=end_date),
         "slow_products": svc.get_slow_products(db, biz.id, period_days, start_date, end_date),
     }
+
+
+@router.delete("/deletions")
+def clear_recent_deletions(
+    business_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_dep),
+):
+    _check_biz(business_id, current_user, db)
+    db.query(DeletionLog).filter(DeletionLog.business_id == business_id).delete(synchronize_session=False)
+    db.commit()
+    return {"message": "Deletion history cleared"}

@@ -66,6 +66,7 @@ export default function Transactions() {
       await api.delete(`/businesses/${bizId}/transactions/${deleteTarget.id}`)
       toast.success('Transaction deleted')
       setDeleteTarget(null)
+      window.dispatchEvent(new CustomEvent('bizsage:data-changed', { detail: { type: 'transaction_deleted', businessId: bizId } }))
       load()
     } catch {
       toast.error('Failed to delete')

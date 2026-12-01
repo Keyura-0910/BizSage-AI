@@ -97,6 +97,7 @@ def create_tables():
         Expense,
         InventoryMovement,
         SocialGeneration,
+        DeletionLog,
     )
     Base.metadata.create_all(bind=engine)
     ensure_schema_migrations()

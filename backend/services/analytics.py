@@ -8,7 +8,7 @@ from collections import defaultdict
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
-from models import Transaction, Expense, Product, Receipt
+from models import Transaction, Expense, Product, Receipt, DeletionLog
 
 
 # ─────────────────── Helpers ───────────────────
@@ -637,3 +637,28 @@ def build_llm_context(db: Session, business_id: int, period_days: int = 30) -> D
         "monthly_sales": monthly_sales[-6:],
         "recent_receipts": receipts_snapshot,
     }
+
+
+def get_recent_deletions(db: Session, business_id: int, limit: int = 10) -> List[Dict[str, Any]]:
+    """Return recent receipt/dataset/transaction deletions so the dashboard reflects removals."""
+    rows = (
+        db.query(DeletionLog)
+        .filter(DeletionLog.business_id == business_id)
+        .order_by(DeletionLog.created_at.desc(), DeletionLog.id.desc())
+        .limit(limit)
+        .all()
+    )
+    return [
+        {
+            "id": row.id,
+            "source_type": row.source_type,
+            "source_label": row.source_label,
+            "reference_id": row.reference_id,
+            "title": row.title,
+            "amount": round(float(row.amount or 0.0), 2),
+            "removed_transactions_count": int(row.removed_transactions_count or 0),
+            "details": row.details,
+            "created_at": row.created_at.isoformat() if row.created_at else None,
+        }
+        for row in rows
+    ]

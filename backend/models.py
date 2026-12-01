@@ -227,3 +227,18 @@ class SocialGeneration(Base):
     created_at = Column(DateTime, server_default=func.now(), index=True)
 
     business = relationship("Business", back_populates="social_generations")
+
+
+class DeletionLog(Base):
+    __tablename__ = "deletion_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    business_id = Column(Integer, ForeignKey("businesses.id", ondelete="CASCADE"), nullable=False, index=True)
+    source_type = Column(String(40), nullable=False, index=True)  # printed_receipt | handwritten_receipt | transaction
+    source_label = Column(String(80), nullable=False)
+    reference_id = Column(Integer, nullable=True)
+    title = Column(String(255), nullable=False)
+    amount = Column(Float, default=0.0)
+    removed_transactions_count = Column(Integer, default=0)
+    details = Column(Text, nullable=True)
+    created_at = Column(DateTime, server_default=func.now(), index=True)
