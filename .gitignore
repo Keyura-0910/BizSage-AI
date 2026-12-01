@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+venv/
+.pytest_cache/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+.env.*
+!.env.example
+
+# Uploaded receipts & local test DBs
+backend/uploads/
+backend/tests/*.db*
+*.db-wal
+*.db-shm
+*.db*
+*.sqlite*
+*.sqlite3*
+*.pem
+*.key
+backend/test_result.txt
+backend/test_whatif_result.txt
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+coverage/
+htmlcov/
+.coverage
+.cache/

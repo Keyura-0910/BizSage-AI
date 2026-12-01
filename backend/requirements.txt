@@ -1,0 +1,43 @@
+# =========================================================
+#  AI Business Assistant — Python Dependencies
+#  Compatible with Python 3.11+ (tested on Python 3.14)
+#  Install: pip install -r requirements.txt
+# =========================================================
+
+# ── Web framework ──
+fastapi==0.141.1
+uvicorn[standard]==0.52.4
+python-multipart==0.0.32
+pydantic[email]==2.13.4
+
+# ── Database ──
+sqlalchemy==2.0.52
+aiosqlite==0.22.1
+
+# ── Data processing ──
+pandas==3.0.5
+numpy==2.5.2
+openpyxl==3.1.5
+xlrd==2.0.2
+
+# ── Machine learning & fuzzy matching ──
+scikit-learn==1.9.0
+rapidfuzz==3.14.5
+
+# ── OCR, Image Preprocessing & PDF ──
+pytesseract==0.3.13
+Pillow==12.3.0
+opencv-python-headless==5.0.0.93
+PyMuPDF==1.28.2
+
+# ── LLM — Google Gemini & OpenAI ──
+google-genai==2.19.0
+openai==3.2.0
+
+# ── Environment / config & utilities ──
+python-dotenv==1.2.3
+python-dateutil==2.9.0.post0
+
+# ── Testing ──
+pytest==9.1.1
+httpx==0.28.1
