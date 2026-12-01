@@ -10,8 +10,10 @@ import {
 } from 'recharts'
 import api from '../services/api'
 import { useBusiness } from '../context/BusinessContext'
+import { useLanguage } from '../context/LanguageContext'
 import NoBusiness from '../components/NoBusiness'
 import PageHeader from '../components/PageHeader'
+import LanguageSelector from '../components/LanguageSelector'
 import KPICard from '../components/KPICard'
 import LoadingSpinner from '../components/LoadingSpinner'
 import EmptyState from '../components/EmptyState'
@@ -46,6 +48,8 @@ function formatCompactMoney(val, symbol) {
 
 export default function Dashboard() {
   const { activeBusiness, currencySymbol } = useBusiness()
+  const { language, setLanguage, t } = useLanguage()
+  const dp = t.pages.dashboard
   const navigate = useNavigate()
   const [periodDays, setPeriodDays] = useState(30)
   const [startDate, setStartDate] = useState('')
@@ -120,10 +124,11 @@ export default function Dashboard() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Business Intelligence Dashboard"
-        subtitle={`Live database metrics for ${activeBusiness.business_name} (${summary.period_label || ''})`}
+        title={dp.title}
+        subtitle={`${dp.subtitlePrefix} ${activeBusiness.business_name} (${summary.period_label || ''})`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <LanguageSelector value={language} onChange={setLanguage} />
             <select
               className="input-field w-auto py-1.5 text-xs"
               value={periodDays}
@@ -133,10 +138,10 @@ export default function Dashboard() {
                 setEndDate('')
               }}
             >
-              <option value={7}>Last 7 days</option>
-              <option value={30}>Last 30 days</option>
-              <option value={90}>Last 90 days</option>
-              <option value={365}>Last 365 days</option>
+              <option value={7}>{dp.last7}</option>
+              <option value={30}>{dp.last30}</option>
+              <option value={90}>{dp.last90}</option>
+              <option value={365}>{dp.last365}</option>
             </select>
             <input
               type="date"
@@ -153,7 +158,7 @@ export default function Dashboard() {
               title="End Date"
             />
             <button onClick={() => navigate('/app/receipts')} className="btn-primary text-xs py-2 px-3">
-              <Upload size={14} /> Scan Receipt
+              <Upload size={14} /> {dp.scanReceipt}
             </button>
           </div>
         }
@@ -165,14 +170,14 @@ export default function Dashboard() {
           <div className="flex items-center justify-between gap-2 mb-3">
             <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <Trash2 size={16} className="text-rose-600" />
-              Recent Deleted Records &amp; Synced Transaction Removals ({recentDeletions.length})
+              {dp.recentDeletions} ({recentDeletions.length})
             </h2>
             <button
               type="button"
               onClick={clearDeletions}
               className="text-xs font-semibold text-rose-700 hover:underline"
             >
-              Clear
+              {dp.clear}
             </button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
@@ -189,13 +194,13 @@ export default function Dashboard() {
                     <p className="font-bold text-slate-900 truncate">{del.title}</p>
                   </div>
                   <p className="text-slate-500 mt-0.5">
-                    {del.details || `Removed ${del.removed_transactions_count || 0} transaction(s)`}
+                    {del.details || `${del.removed_transactions_count || 0} ${dp.txRemoved}`}
                   </p>
                 </div>
                 <div className="text-right shrink-0">
                   <p className="font-bold text-rose-700">-{fmtMoney(del.amount)}</p>
                   <p className="text-[11px] text-slate-400">
-                    {del.removed_transactions_count || 0} tx removed
+                    {del.removed_transactions_count || 0} {dp.txRemoved}
                   </p>
                 </div>
               </div>
@@ -207,31 +212,31 @@ export default function Dashboard() {
       {/* KPI Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KPICard
-          title="Total Revenue"
+          title={dp.totalRevenue}
           value={fmtMoney(summary.total_revenue)}
-          subtitle={`Avg ${fmtMoney(summary.avg_transaction_value)} / tx`}
+          subtitle={`${dp.avgPerTx} ${fmtMoney(summary.avg_transaction_value)} ${dp.perTx}`}
           trend={summary.sales_growth_pct}
           icon={CurrencyIcon}
           accent="primary"
         />
         <KPICard
-          title="Transactions"
+          title={dp.transactions}
           value={Number(summary.num_transactions || 0).toLocaleString()}
-          subtitle={`${summary.receipts_count || 0} confirmed receipts`}
+          subtitle={`${summary.receipts_count || 0} ${dp.confirmedReceipts}`}
           icon={Receipt}
           accent="emerald"
         />
         <KPICard
-          title="Products Sold"
+          title={dp.productsSold}
           value={Number(summary.total_products_sold || 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}
-          subtitle={`${invOverview.total_skus || 0} active SKUs in stock`}
+          subtitle={`${invOverview.total_skus || 0} ${dp.activeSkus}`}
           icon={ShoppingBag}
           accent="amber"
         />
         <KPICard
-          title="Est. Net Profit"
+          title={dp.estNetProfit}
           value={fmtMoney(summary.estimated_profit)}
-          subtitle={`Expenses: ${fmtMoney(summary.total_expenses)}`}
+          subtitle={`${dp.expensesLabel}: ${fmtMoney(summary.total_expenses)}`}
           icon={TrendingUp}
           accent={(summary.estimated_profit || 0) >= 0 ? 'emerald' : 'rose'}
         />
@@ -240,12 +245,12 @@ export default function Dashboard() {
       {isEmpty ? (
         <EmptyState
           icon={Receipt}
-          title="No Sales Data Yet"
-          description="Upload and confirm a receipt or import a CSV file to populate real-time revenue charts, product rankings, and inventory alerts."
+          title={dp.noDataTitle}
+          description={dp.noDataDesc}
           action={
             <div className="flex justify-center gap-3">
-              <button onClick={() => navigate('/app/receipts')} className="btn-primary">Scan First Receipt</button>
-              <button onClick={() => navigate('/app/setup')} className="btn-secondary">Load Demo Dataset</button>
+              <button onClick={() => navigate('/app/receipts')} className="btn-primary">{dp.scanFirstReceipt}</button>
+              <button onClick={() => navigate('/app/setup')} className="btn-secondary">{dp.loadDemoDataset}</button>
             </div>
           }
         />
@@ -256,19 +261,19 @@ export default function Dashboard() {
             <div className="card lg:col-span-2">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div>
-                  <h2 className="text-sm font-bold text-slate-900">Sales Trend</h2>
-                  <p className="text-xs text-slate-500">Switch between daily, weekly, and monthly revenue</p>
+                  <h2 className="text-sm font-bold text-slate-900">{dp.salesTrend}</h2>
+                  <p className="text-xs text-slate-500">{dp.salesTrendDesc}</p>
                 </div>
                 <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs">
                   {['daily', 'weekly', 'monthly'].map((g) => (
                     <button
                       key={g}
                       onClick={() => setGranularity(g)}
-                      className={`px-2.5 py-1 rounded-lg capitalize font-semibold ${
+                      className={`px-2.5 py-1 rounded-lg font-semibold ${
                         granularity === g ? 'bg-white text-primary-700 shadow-xs' : 'text-slate-600'
                       }`}
                     >
-                      {g}
+                      {dp[g] || g}
                     </button>
                   ))}
                 </div>
@@ -292,7 +297,7 @@ export default function Dashboard() {
                       tickFormatter={(v) => formatCompactMoney(v, currencySymbol)}
                     />
                     <Tooltip
-                      formatter={(val) => [fmtMoney(val), 'Revenue']}
+                      formatter={(val) => [fmtMoney(val), dp.revenueLabel]}
                       contentStyle={{ borderRadius: '12px', borderColor: '#e2e8f0', fontSize: '12px' }}
                     />
                     <Area
@@ -309,10 +314,10 @@ export default function Dashboard() {
             </div>
 
             <div className="card flex flex-col">
-              <h2 className="text-sm font-bold text-slate-900 mb-1">Revenue by Category</h2>
-              <p className="text-xs text-slate-500 mb-2">Sales share across categories</p>
+              <h2 className="text-sm font-bold text-slate-900 mb-1">{dp.revenueByCategory}</h2>
+              <p className="text-xs text-slate-500 mb-2">{dp.salesShare}</p>
               {salesByCategory.length === 0 ? (
-                <p className="text-xs text-slate-400 py-16 text-center">No categorized sales yet.</p>
+                <p className="text-xs text-slate-400 py-16 text-center">{dp.noCategorizedSales}</p>
               ) : (
                 <div className="flex-1 flex flex-col justify-between gap-2">
                   <div className="h-44">
@@ -363,8 +368,8 @@ export default function Dashboard() {
           {/* Top Products vs Least-Selling & Inventory Alerts */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <div className="card">
-              <h2 className="text-sm font-bold text-slate-900 mb-1">Most-Selling Products (Revenue)</h2>
-              <p className="text-xs text-slate-500 mb-4">Top performers in the selected window</p>
+              <h2 className="text-sm font-bold text-slate-900 mb-1">{dp.mostSelling}</h2>
+              <p className="text-xs text-slate-500 mb-4">{dp.topPerformers}</p>
               <div className="h-60">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={topProducts.slice(0, 6)} layout="vertical" margin={{ top: 0, right: 16, left: 0, bottom: 0 }}>
@@ -385,16 +390,16 @@ export default function Dashboard() {
             </div>
 
             <div className="card">
-              <h2 className="text-sm font-bold text-slate-900 mb-1">Least-Selling Products</h2>
-              <p className="text-xs text-slate-500 mb-3">Lowest volume or zero-sale catalog items</p>
+              <h2 className="text-sm font-bold text-slate-900 mb-1">{dp.leastSelling}</h2>
+              <p className="text-xs text-slate-500 mb-3">{dp.leastSellingDesc}</p>
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead className="text-slate-500 border-b border-slate-200">
                     <tr>
-                      <th className="text-left py-2">Product</th>
-                      <th className="text-right py-2">Units Sold</th>
-                      <th className="text-right py-2">Revenue</th>
-                      <th className="text-right py-2">Stock</th>
+                      <th className="text-left py-2">{dp.product}</th>
+                      <th className="text-right py-2">{dp.unitsSold}</th>
+                      <th className="text-right py-2">{dp.revenueLabel}</th>
+                      <th className="text-right py-2">{dp.stock}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -420,24 +425,24 @@ export default function Dashboard() {
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <AlertTriangle size={16} className="text-amber-500" />
-              Low-Stock Alerts ({lowStock.length})
+              {dp.lowStockAlerts} ({lowStock.length})
             </h2>
             <button onClick={() => navigate('/app/products')} className="text-xs font-semibold text-primary-600 hover:underline">
-              Manage Inventory
+              {dp.manageInventory}
             </button>
           </div>
           {lowStock.length === 0 ? (
-            <p className="text-xs text-slate-500 py-4">All products are above their minimum reorder thresholds.</p>
+            <p className="text-xs text-slate-500 py-4">{dp.allAboveThreshold}</p>
           ) : (
             <div className="space-y-2">
               {lowStock.slice(0, 6).map((item) => (
                 <div key={item.id} className="flex items-center justify-between p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/70 text-xs">
                   <div>
                     <p className="font-bold text-slate-900">{item.name}</p>
-                    <p className="text-slate-500">Min threshold: {item.reorder_level} {item.unit}</p>
+                    <p className="text-slate-500">{dp.minThreshold}: {item.reorder_level} {item.unit}</p>
                   </div>
                   <span className="px-2 py-1 rounded-lg bg-amber-100 text-amber-800 font-bold">
-                    {item.current_stock} {item.unit} left
+                    {item.current_stock} {item.unit} {dp.left}
                   </span>
                 </div>
               ))}
@@ -449,11 +454,11 @@ export default function Dashboard() {
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <PackageCheck size={16} className="text-rose-500" />
-              Products Nearing Stock-Out ({nearingStockout.length})
+              {dp.nearingStockout} ({nearingStockout.length})
             </h2>
           </div>
           {nearingStockout.length === 0 ? (
-            <p className="text-xs text-slate-500 py-4">No imminent stock-out risks based on 30-day sales velocity.</p>
+            <p className="text-xs text-slate-500 py-4">{dp.noStockoutRisk}</p>
           ) : (
             <div className="space-y-2">
               {nearingStockout.slice(0, 6).map((item) => (
@@ -461,11 +466,11 @@ export default function Dashboard() {
                   <div>
                     <p className="font-bold text-slate-900">{item.name}</p>
                     <p className="text-slate-500">
-                      Burn rate: {item.daily_sales_rate}/day · Stock: {item.current_stock} {item.unit}
+                      {dp.burnRate}: {item.daily_sales_rate}{dp.perDay} · {dp.stock}: {item.current_stock} {item.unit}
                     </p>
                   </div>
                   <span className="px-2 py-1 rounded-lg bg-rose-100 text-rose-800 font-bold">
-                    {item.days_until_stockout !== null ? `~${item.days_until_stockout} days` : item.status}
+                    {item.days_until_stockout !== null ? `~${item.days_until_stockout} ${dp.days}` : item.status}
                   </span>
                 </div>
               ))}

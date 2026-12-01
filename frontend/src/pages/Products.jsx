@@ -2,14 +2,18 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { Plus, Edit3, Trash2, ArrowUpDown, History, CheckCircle2, AlertTriangle, X } from 'lucide-react'
 import api from '../services/api'
 import { useBusiness } from '../context/BusinessContext'
+import { useLanguage } from '../context/LanguageContext'
 import NoBusiness from '../components/NoBusiness'
 import PageHeader from '../components/PageHeader'
+import LanguageSelector from '../components/LanguageSelector'
 import LoadingSpinner from '../components/LoadingSpinner'
 import EmptyState from '../components/EmptyState'
 import toast from 'react-hot-toast'
 
 export default function Products() {
   const { activeBusiness, currencySymbol } = useBusiness()
+  const { language, setLanguage, t } = useLanguage()
+  const prp = t.pages.products
   const [products, setProducts] = useState([])
   const [movements, setMovements] = useState([])
   const [loading, setLoading] = useState(true)
@@ -122,10 +126,11 @@ export default function Products() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Inventory & Products"
-        subtitle="Track current stock, receipt-inferred deltas vs manually verified physical counts, and movement logs."
+        title={prp.title}
+        subtitle={prp.subtitle}
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <LanguageSelector value={language} onChange={setLanguage} />
             <button onClick={() => setShowMovements((s) => !s)} className="btn-secondary">
               <History size={16} /> {showMovements ? 'Hide Movements' : 'Movement History'}
             </button>

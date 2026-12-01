@@ -2,14 +2,18 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { Plus, Trash2, X } from 'lucide-react'
 import api from '../services/api'
 import { useBusiness } from '../context/BusinessContext'
+import { useLanguage } from '../context/LanguageContext'
 import NoBusiness from '../components/NoBusiness'
 import PageHeader from '../components/PageHeader'
+import LanguageSelector from '../components/LanguageSelector'
 import LoadingSpinner from '../components/LoadingSpinner'
 import EmptyState from '../components/EmptyState'
 import toast from 'react-hot-toast'
 
 export default function Transactions() {
   const { activeBusiness, currencySymbol } = useBusiness()
+  const { language, setLanguage, t } = useLanguage()
+  const tp = t.pages.transactions
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [showAdd, setShowAdd] = useState(false)
@@ -76,25 +80,30 @@ export default function Transactions() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Transactions Ledger"
-        subtitle="Sales and purchase entries from confirmed receipts, CSV imports, and manual logs."
-        actions={<button onClick={() => setShowAdd(true)} className="btn-primary"><Plus size={16} /> Add Transaction</button>}
+        title={tp.title}
+        subtitle={tp.subtitle}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <LanguageSelector value={language} onChange={setLanguage} />
+            <button onClick={() => setShowAdd(true)} className="btn-primary"><Plus size={16} /> {tp.addBtn}</button>
+          </div>
+        }
       />
 
       {loading ? <LoadingSpinner /> : rows.length === 0 ? (
-        <EmptyState title="No Transactions Yet" description="Confirm a receipt or add a transaction manually." />
+        <EmptyState title={tp.emptyTitle} description={tp.emptyDesc} />
       ) : (
         <div className="card overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-xs uppercase text-slate-500 border-b border-slate-200">
               <tr>
-                <th className="text-left py-2.5 px-3">Date</th>
-                <th className="text-left py-2.5 px-3">Type</th>
-                <th className="text-left py-2.5 px-3">Product</th>
-                <th className="text-left py-2.5 px-3">Source</th>
-                <th className="text-right py-2.5 px-3">Qty</th>
-                <th className="text-right py-2.5 px-3">Amount</th>
-                <th className="text-right py-2.5 px-3">Action</th>
+                <th className="text-left py-2.5 px-3">{tp.date}</th>
+                <th className="text-left py-2.5 px-3">{tp.type}</th>
+                <th className="text-left py-2.5 px-3">{tp.product}</th>
+                <th className="text-left py-2.5 px-3">{tp.source}</th>
+                <th className="text-right py-2.5 px-3">{tp.qty}</th>
+                <th className="text-right py-2.5 px-3">{tp.amount}</th>
+                <th className="text-right py-2.5 px-3">{tp.action}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

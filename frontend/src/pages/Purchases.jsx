@@ -2,14 +2,18 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { Plus, Trash2, X, PackagePlus } from 'lucide-react'
 import api from '../services/api'
 import { useBusiness } from '../context/BusinessContext'
+import { useLanguage } from '../context/LanguageContext'
 import NoBusiness from '../components/NoBusiness'
 import PageHeader from '../components/PageHeader'
+import LanguageSelector from '../components/LanguageSelector'
 import LoadingSpinner from '../components/LoadingSpinner'
 import EmptyState from '../components/EmptyState'
 import toast from 'react-hot-toast'
 
 export default function Purchases() {
   const { activeBusiness, currencySymbol } = useBusiness()
+  const { language, setLanguage, t } = useLanguage()
+  const pp = t.pages.purchases
   const [rows, setRows] = useState([])
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
@@ -99,12 +103,15 @@ export default function Purchases() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Purchase Management"
-        subtitle="Record supplier stock purchases separately from operating expenses and automatically restock inventory."
+        title={pp.title}
+        subtitle={pp.subtitle}
         actions={
-          <button onClick={() => setShowAdd(true)} className="btn-primary">
-            <Plus size={16} /> Record Purchase
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <LanguageSelector value={language} onChange={setLanguage} />
+            <button onClick={() => setShowAdd(true)} className="btn-primary">
+              <Plus size={16} /> {pp.addBtn}
+            </button>
+          </div>
         }
       />
 

@@ -23,7 +23,7 @@ export default function Navbar({ onMenuClick }) {
       </button>
 
       <div className="hidden lg:block text-xs font-medium text-slate-400">
-        GenAI Receipt OCR & Business Operations Intelligence
+          Business Operations Intelligence
       </div>
 
       <div className="flex items-center gap-3 ml-auto">

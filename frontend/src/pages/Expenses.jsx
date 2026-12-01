@@ -2,14 +2,18 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { Plus, Trash2, X } from 'lucide-react'
 import api from '../services/api'
 import { useBusiness } from '../context/BusinessContext'
+import { useLanguage } from '../context/LanguageContext'
 import NoBusiness from '../components/NoBusiness'
 import PageHeader from '../components/PageHeader'
+import LanguageSelector from '../components/LanguageSelector'
 import LoadingSpinner from '../components/LoadingSpinner'
 import EmptyState from '../components/EmptyState'
 import toast from 'react-hot-toast'
 
 export default function Expenses() {
   const { activeBusiness, currencySymbol } = useBusiness()
+  const { language, setLanguage, t } = useLanguage()
+  const ep = t.pages.expenses
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [showAdd, setShowAdd] = useState(false)
@@ -60,9 +64,14 @@ export default function Expenses() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Operating Expenses"
-        subtitle="Track rent, utilities, payroll, supplies, and marketing overhead."
-        actions={<button onClick={() => setShowAdd(true)} className="btn-primary"><Plus size={16} /> Add Expense</button>}
+        title={ep.title}
+        subtitle={ep.subtitle}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <LanguageSelector value={language} onChange={setLanguage} />
+            <button onClick={() => setShowAdd(true)} className="btn-primary"><Plus size={16} /> {ep.addBtn}</button>
+          </div>
+        }
       />
 
       {loading ? <LoadingSpinner /> : rows.length === 0 ? (

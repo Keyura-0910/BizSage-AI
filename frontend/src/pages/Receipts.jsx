@@ -5,8 +5,10 @@ import {
 } from 'lucide-react'
 import api from '../services/api'
 import { useBusiness } from '../context/BusinessContext'
+import { useLanguage } from '../context/LanguageContext'
 import NoBusiness from '../components/NoBusiness'
 import PageHeader from '../components/PageHeader'
+import LanguageSelector from '../components/LanguageSelector'
 import LoadingSpinner from '../components/LoadingSpinner'
 import EmptyState from '../components/EmptyState'
 import toast from 'react-hot-toast'
@@ -16,6 +18,8 @@ const ALLOWED_EXT = ['.jpg', '.jpeg', '.png', '.pdf']
 
 export default function Receipts() {
   const { activeBusiness, currencySymbol } = useBusiness()
+  const { language, setLanguage, t } = useLanguage()
+  const rp = t.pages.receipts
   const [ocrStatus, setOcrStatus] = useState(null)
   const [dragOver, setDragOver] = useState(false)
   const [filesQueue, setFilesQueue] = useState([]) // [{file, previewUrl, isPdf}]
@@ -380,21 +384,24 @@ toast.error(msg);
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Receipt Scanner & OCR"
-        subtitle="Upload JPG, PNG, or PDF receipts, verify extracted line items, and update sales & inventory."
+        title={rp.title}
+        subtitle={rp.subtitle}
         actions={
-          ocrStatus && (
-            <div className="flex items-center gap-2 text-xs px-3 py-1.5 rounded-xl bg-white border border-slate-200">
-              <Scan size={14} className="text-primary-600" />
-              {/* <span>
-                Gemini Vision: <strong>{ocrStatus.gemini_vision?.configured ? 'Configured' : 'Not set'}</strong>
-                {' · '}
-                Tesseract: <strong>{ocrStatus.tesseract?.available ? 'Ready' : 'Not installed'}</strong>
-                {' · '}
-                PDF: <strong>{ocrStatus.pdf_support ? 'Ready' : 'Off'}</strong>
-              </span> */}
-            </div>
-          )
+          <div className="flex flex-wrap items-center gap-2">
+            <LanguageSelector value={language} onChange={setLanguage} />
+            {ocrStatus && (
+              <div className="flex items-center gap-2 text-xs px-3 py-1.5 rounded-xl bg-white border border-slate-200">
+                <Scan size={14} className="text-primary-600" />
+                {/* <span>
+                  Gemini Vision: <strong>{ocrStatus.gemini_vision?.configured ? 'Configured' : 'Not set'}</strong>
+                  {' · '}
+                  Tesseract: <strong>{ocrStatus.tesseract?.available ? 'Ready' : 'Not installed'}</strong>
+                  {' · '}
+                  PDF: <strong>{ocrStatus.pdf_support ? 'Ready' : 'Off'}</strong>
+                </span> */}
+              </div>
+            )}
+          </div>
         }
       />
 
@@ -428,7 +435,7 @@ toast.error(msg);
                 : 'bg-white border-slate-200 text-slate-600'
             }`}
           >
-            Printed Receipt / PDF
+            {rp.printedMode}
           </button>
           <button
             type="button"
@@ -439,7 +446,7 @@ toast.error(msg);
                 : 'bg-white border-slate-200 text-slate-600'
             }`}
           >
-            Handwritten Record / Bill
+            {rp.handwrittenMode}
           </button>
         </div>
         <label className="btn-primary mt-4 cursor-pointer">
@@ -814,7 +821,7 @@ toast.error(msg);
       {/* Receipt History */}
       <div className="card space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-slate-900">Confirmed Receipt History</h2>
+          <h2 className="text-base font-bold text-slate-900">{rp.historyTitle}</h2>
           <button onClick={loadHistory} className="btn-secondary text-xs py-1.5 px-3">
             <RefreshCw size={14} /> Refresh
           </button>

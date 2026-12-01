@@ -216,8 +216,9 @@ async def nlp_extract(
     text = body.get("text", "").strip()
     if not text:
         raise HTTPException(status_code=400, detail="Text cannot be empty")
-    result = svc_ai.extract_transaction_from_text(text)
-    return {"extracted": result, "original_text": text}
+    language = body.get("language", "English")
+    result = svc_ai.extract_transaction_from_text(text, language=language)
+    return {"extracted": result, "original_text": text, "language": language}
 
 
 @router.post("/confirm-nlp")

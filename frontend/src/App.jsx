@@ -2,6 +2,7 @@ import React from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { BusinessProvider } from './context/BusinessContext'
+import { LanguageProvider } from './context/LanguageContext'
 import AppLayout from './components/AppLayout'
 
 import Landing from './pages/Landing'
@@ -80,7 +81,9 @@ function AppRoutes() {
 export default function App() {
   return (
     <AuthProvider>
-      <AppRoutes />
+      <LanguageProvider>
+        <AppRoutes />
+      </LanguageProvider>
     </AuthProvider>
   )
 }
