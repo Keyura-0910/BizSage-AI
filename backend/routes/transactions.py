@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from database import get_db
-from models import Business, Transaction, Product, User
+from models import Business, Transaction, Product, User, DeletionLog
 from schemas import TransactionCreate, TransactionOut
 from routes.auth import get_current_user_dep
 from services.receipt_service import apply_stock_movement, normalize_name
@@ -160,6 +160,22 @@ def delete_transaction(
                 reference_id=t.id,
                 notes=f"Reversed stock from deleted transaction #{t.id}",
             )
+    tx_id = t.id
+    tx_type = t.type
+    tx_title = t.product_name or t.description or f"{tx_type.title()} #{tx_id}"
+    tx_amount = float(t.total_amount or 0.0)
     db.delete(t)
+    db.add(
+        DeletionLog(
+            business_id=business_id,
+            source_type="transaction",
+            source_label="Transaction",
+            reference_id=tx_id,
+            title=str(tx_title)[:255],
+            amount=tx_amount,
+            removed_transactions_count=1,
+            details=f"Deleted {tx_type} transaction #{tx_id}.",
+        )
+    )
     db.commit()
     return {"message": "Transaction deleted"}

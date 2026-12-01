@@ -356,10 +356,16 @@ toast.error(msg);
   const confirmDelete = async () => {
     if (!deleteTarget) return
     try {
-      await api.delete(`/receipts/${deleteTarget.id}`, { params: { business_id: bizId } })
-      toast.success('Receipt deleted & inventory reversed')
+      const res = await api.delete(`/receipts/${deleteTarget.id}`, { params: { business_id: bizId } })
+      const removedTx = Number(res.data?.removed_transactions || 0)
+      toast.success(
+        removedTx > 0
+          ? `Receipt deleted, ${removedTx} linked transaction(s) removed & inventory reversed`
+          : 'Receipt deleted & inventory reversed'
+      )
       setDeleteTarget(null)
       if (selectedReceipt?.id === deleteTarget.id) setSelectedReceipt(null)
+      window.dispatchEvent(new CustomEvent('bizsage:data-changed', { detail: { type: 'receipt_deleted', businessId: bizId } }))
       loadHistory()
     } catch {
       toast.error('Failed to delete receipt')
@@ -942,7 +948,7 @@ toast.error(msg);
           <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
             <h3 className="text-base font-bold text-slate-900">Delete Receipt?</h3>
             <p className="text-sm text-slate-600">
-              This will delete receipt <strong>{deleteTarget.receipt_number || `#${deleteTarget.id}`}</strong> and reverse its stock adjustments.
+              This will delete {deleteTarget.is_handwritten ? 'handwritten record' : 'printed receipt'} <strong>{deleteTarget.receipt_number || `#${deleteTarget.id}`}</strong>, remove its linked transactions from Transactions &amp; Dashboard, and reverse its stock adjustments.
             </p>
             <div className="flex justify-end gap-2">
               <button onClick={() => setDeleteTarget(null)} className="btn-secondary">Cancel</button>

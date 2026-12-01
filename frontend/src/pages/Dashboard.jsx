@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   IndianRupee, DollarSign, Euro, PoundSterling, ShoppingBag, PackageCheck, TrendingUp,
-  AlertTriangle, Receipt, Upload
+  AlertTriangle, Receipt, Upload, Trash2
 } from 'lucide-react'
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid,
@@ -76,6 +76,23 @@ export default function Dashboard() {
     fetchDashboard()
   }, [fetchDashboard])
 
+  useEffect(() => {
+    const onDataChanged = () => { fetchDashboard() }
+    window.addEventListener('bizsage:data-changed', onDataChanged)
+    return () => window.removeEventListener('bizsage:data-changed', onDataChanged)
+  }, [fetchDashboard])
+
+  const clearDeletions = async () => {
+    if (!bizId) return
+    try {
+      await api.delete(`/businesses/${bizId}/analytics/deletions`)
+      setData((prev) => (prev ? { ...prev, recent_deletions: [] } : prev))
+      toast.success('Deletion activity cleared')
+    } catch {
+      toast.error('Failed to clear deletion activity')
+    }
+  }
+
   if (!activeBusiness) return <NoBusiness />
   if (loading) return <LoadingSpinner label="Computing business analytics..." />
 
@@ -86,6 +103,7 @@ export default function Dashboard() {
   const lowStock = data?.low_stock || []
   const nearingStockout = data?.nearing_stockout || []
   const invOverview = data?.inventory_overview || {}
+  const recentDeletions = data?.recent_deletions || []
 
   const CurrencyIcon = CURRENCY_ICONS[activeBusiness?.currency] || IndianRupee
   const fmtMoney = (n) => `${currencySymbol}${Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`
@@ -140,6 +158,51 @@ export default function Dashboard() {
           </div>
         }
       />
+
+      {/* Recent Deletions & Synced Removals */}
+      {recentDeletions.length > 0 && (
+        <div className="card border border-rose-200 bg-rose-50/40">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Trash2 size={16} className="text-rose-600" />
+              Recent Deleted Records &amp; Synced Transaction Removals ({recentDeletions.length})
+            </h2>
+            <button
+              type="button"
+              onClick={clearDeletions}
+              className="text-xs font-semibold text-rose-700 hover:underline"
+            >
+              Clear
+            </button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {recentDeletions.slice(0, 6).map((del) => (
+              <div
+                key={del.id}
+                className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-white border border-rose-200/80 text-xs"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold text-[11px]">
+                      {del.source_label}
+                    </span>
+                    <p className="font-bold text-slate-900 truncate">{del.title}</p>
+                  </div>
+                  <p className="text-slate-500 mt-0.5">
+                    {del.details || `Removed ${del.removed_transactions_count || 0} transaction(s)`}
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="font-bold text-rose-700">-{fmtMoney(del.amount)}</p>
+                  <p className="text-[11px] text-slate-400">
+                    {del.removed_transactions_count || 0} tx removed
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* KPI Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

@@ -23,6 +23,7 @@ from models import (
     ReceiptItem,
     Transaction,
     InventoryMovement,
+    DeletionLog,
 )
 from schemas import ReceiptConfirmRequest
 from services.ocr_service import finalize_pending_upload, BASE_DIR
@@ -557,7 +558,7 @@ def update_receipt(
 
 
 def delete_receipt(db: Session, business_id: int, receipt_id: int) -> Dict[str, Any]:
-    """Delete a receipt, reverse its stock adjustments, and clean up linked transactions."""
+    """Delete a receipt, reverse its stock adjustments, remove linked transactions, and log deletion."""
     receipt = db.query(Receipt).filter(
         Receipt.id == receipt_id, Receipt.business_id == business_id
     ).first()
@@ -565,9 +566,33 @@ def delete_receipt(db: Session, business_id: int, receipt_id: int) -> Dict[str, 
         raise HTTPException(status_code=404, detail="Receipt not found")
 
     image_path = receipt.image_path
+    is_hw = bool(receipt.is_handwritten)
+    source_type = "handwritten_receipt" if is_hw else "printed_receipt"
+    source_label = "Handwritten Record" if is_hw else "Printed Receipt"
+    title = f"{receipt.receipt_number or f'Receipt #{receipt.id}'} · {receipt.merchant_name or 'Unknown Merchant'}"
+    amount = float(receipt.total_amount or 0.0)
+
     try:
+        removed_tx_count = int(
+            db.query(Transaction)
+            .filter(Transaction.business_id == business_id, Transaction.receipt_id == receipt.id)
+            .delete(synchronize_session=False)
+            or 0
+        )
         _reverse_receipt_inventory(db, receipt.id, business_id)
         db.delete(receipt)
+        db.add(
+            DeletionLog(
+                business_id=business_id,
+                source_type=source_type,
+                source_label=source_label,
+                reference_id=receipt_id,
+                title=title[:255],
+                amount=amount,
+                removed_transactions_count=removed_tx_count,
+                details=f"Removed {removed_tx_count} linked transaction(s) and reversed stock adjustments.",
+            )
+        )
         db.commit()
     except Exception as e:
         db.rollback()
@@ -582,4 +607,9 @@ def delete_receipt(db: Session, business_id: int, receipt_id: int) -> Dict[str, 
             except Exception:
                 pass
 
-    return {"message": "Receipt deleted and inventory reversed", "id": receipt_id}
+    return {
+        "message": "Receipt deleted, linked transactions removed, and inventory reversed",
+        "id": receipt_id,
+        "removed_transactions": removed_tx_count,
+        "source_type": source_type,
+    }
