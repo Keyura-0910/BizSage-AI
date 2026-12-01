@@ -2,13 +2,17 @@ import React, { useState, useEffect } from 'react'
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts'
 import api from '../services/api'
 import { useBusiness } from '../context/BusinessContext'
+import { useLanguage } from '../context/LanguageContext'
 import NoBusiness from '../components/NoBusiness'
 import PageHeader from '../components/PageHeader'
+import LanguageSelector from '../components/LanguageSelector'
 import LoadingSpinner from '../components/LoadingSpinner'
 import toast from 'react-hot-toast'
 
 export default function Forecast() {
   const { activeBusiness, currencySymbol } = useBusiness()
+  const { language, setLanguage, t } = useLanguage()
+  const fp = t.pages.forecast
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(true)
 
@@ -33,8 +37,9 @@ export default function Forecast() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="7-Day Sales Forecast"
-        subtitle="Linear regression forecast trained on historical daily sales."
+        title={fp.title}
+        subtitle={fp.subtitle}
+        actions={<LanguageSelector value={language} onChange={setLanguage} />}
       />
 
       {!result?.has_forecast ? (

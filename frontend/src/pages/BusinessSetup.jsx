@@ -2,11 +2,15 @@ import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api from '../services/api'
 import { useBusiness } from '../context/BusinessContext'
+import { useLanguage } from '../context/LanguageContext'
 import PageHeader from '../components/PageHeader'
+import LanguageSelector from '../components/LanguageSelector'
 import toast from 'react-hot-toast'
 
 export default function BusinessSetup() {
   const { businesses, refreshBusinesses, selectBusiness } = useBusiness()
+  const { language, setLanguage, t } = useLanguage()
+  const bs = t.pages.setup
   const navigate = useNavigate()
   const [name, setName] = useState('')
   const [type, setType] = useState('grocery')
@@ -52,8 +56,9 @@ export default function BusinessSetup() {
   return (
     <div className="max-w-3xl space-y-6">
       <PageHeader
-        title="Business Workspace Setup"
-        subtitle="Create a new store workspace or load 90 days of sample business data."
+        title={bs.title}
+        subtitle={bs.subtitle}
+        actions={<LanguageSelector value={language} onChange={setLanguage} />}
       />
 
       <div className="card">

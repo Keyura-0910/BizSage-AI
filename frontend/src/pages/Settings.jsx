@@ -4,11 +4,15 @@ import { User, Building2, Database, LogOut, Settings as SettingsIcon } from 'luc
 import api from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import { useBusiness } from '../context/BusinessContext'
+import { useLanguage } from '../context/LanguageContext'
 import PageHeader from '../components/PageHeader'
+import LanguageSelector from '../components/LanguageSelector'
 
 export default function Settings() {
   const { user, logout } = useAuth()
   const { activeBusiness, businesses, selectBusiness } = useBusiness()
+  const { language, setLanguage, t } = useLanguage()
+  const sp = t.pages.settings
   const navigate = useNavigate()
   const [health, setHealth] = useState(null)
 
@@ -24,22 +28,23 @@ export default function Settings() {
   return (
     <div className="space-y-6 max-w-3xl">
       <PageHeader
-        title="Account & Workspace Settings"
-        subtitle="Manage your profile, active business workspace, and system connectivity."
+        title={sp.title}
+        subtitle={sp.subtitle}
+        actions={<LanguageSelector value={language} onChange={setLanguage} />}
       />
 
       {/* Account Card */}
       <div className="card space-y-3 text-sm">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-bold text-slate-900 flex items-center gap-2">
-            <User size={16} className="text-primary-600" /> Account Details
+            <User size={16} className="text-primary-600" /> {sp.accountCard}
           </h2>
           <button
             type="button"
             onClick={handleLogout}
             className="btn-secondary text-xs py-1.5 px-3 text-rose-600 hover:bg-rose-50"
           >
-            <LogOut size={14} /> Sign Out
+            <LogOut size={14} /> {sp.signOut}
           </button>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -58,14 +63,14 @@ export default function Settings() {
       <div className="card space-y-3 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-bold text-slate-900 flex items-center gap-2">
-            <Building2 size={16} className="text-primary-600" /> Business Workspace
+            <Building2 size={16} className="text-primary-600" /> {sp.workspaceCard}
           </h2>
           <button
             type="button"
             onClick={() => navigate('/app/setup')}
             className="btn-secondary text-xs py-1.5 px-3"
           >
-            <SettingsIcon size={14} /> Manage Workspaces
+            <SettingsIcon size={14} /> {t.nav.manageWorkspaces}
           </button>
         </div>
 
@@ -117,7 +122,7 @@ export default function Settings() {
       {health && (
         <div className="card space-y-2 text-sm">
           <h2 className="font-bold text-slate-900 flex items-center gap-2">
-            <Database size={16} className="text-primary-600" /> System Status
+            <Database size={16} className="text-primary-600" /> {sp.systemCard}
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">

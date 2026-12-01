@@ -566,21 +566,43 @@ def delete_receipt(db: Session, business_id: int, receipt_id: int) -> Dict[str, 
         raise HTTPException(status_code=404, detail="Receipt not found")
 
     image_path = receipt.image_path
-    is_hw = bool(receipt.is_handwritten)
+    is_hw = bool(
+        getattr(receipt, "is_handwritten", False)
+        or "handwritten" in (receipt.ocr_engine or "").lower()
+    )
     source_type = "handwritten_receipt" if is_hw else "printed_receipt"
     source_label = "Handwritten Record" if is_hw else "Printed Receipt"
     title = f"{receipt.receipt_number or f'Receipt #{receipt.id}'} · {receipt.merchant_name or 'Unknown Merchant'}"
     amount = float(receipt.total_amount or 0.0)
 
     try:
+        # 1. Remove linked transactions first (both by receipt_id and receipt_item_id) to avoid FK violations in PostgreSQL
+        item_ids = [
+            row[0]
+            for row in db.query(ReceiptItem.id).filter(ReceiptItem.receipt_id == receipt.id).all()
+        ]
         removed_tx_count = int(
             db.query(Transaction)
             .filter(Transaction.business_id == business_id, Transaction.receipt_id == receipt.id)
             .delete(synchronize_session=False)
             or 0
         )
+        if item_ids:
+            db.query(Transaction).filter(
+                Transaction.business_id == business_id,
+                Transaction.receipt_item_id.in_(item_ids),
+            ).update({"receipt_item_id": None}, synchronize_session=False)
+            db.query(ReceiptItem).filter(ReceiptItem.receipt_id == receipt.id).delete(synchronize_session=False)
+
+        # 2. Reverse inventory movements created by this receipt
         _reverse_receipt_inventory(db, receipt.id, business_id)
-        db.delete(receipt)
+
+        # 3. Delete the receipt row itself cleanly without conflicting ORM cascades
+        db.query(Receipt).filter(Receipt.id == receipt.id, Receipt.business_id == business_id).delete(
+            synchronize_session=False
+        )
+
+        # 4. Record deletion log so Dashboard reflects the removal
         db.add(
             DeletionLog(
                 business_id=business_id,

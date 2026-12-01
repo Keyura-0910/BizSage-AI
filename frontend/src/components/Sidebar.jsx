@@ -6,6 +6,8 @@ import {
   FileText, Settings, Store, X, ChevronRight
 } from 'lucide-react'
 import { useBusiness } from '../context/BusinessContext'
+import { useLanguage } from '../context/LanguageContext'
+import LanguageSelector from './LanguageSelector'
 
 const NAV_GROUPS = [
   {
@@ -42,6 +44,7 @@ const NAV_GROUPS = [
 
 export default function Sidebar({ open, onClose }) {
   const { activeBusiness, businesses, selectBusiness } = useBusiness()
+  const { language, setLanguage, t } = useLanguage()
   const navigate = useNavigate()
 
   return (
@@ -81,7 +84,7 @@ export default function Sidebar({ open, onClose }) {
 
         <div className="p-3 border-b border-slate-100 bg-slate-50/50">
           <p className="px-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">
-            Active Business
+            {t.nav.activeBusiness}
           </p>
           {activeBusiness ? (
             <div className="bg-white rounded-xl p-2.5 border border-slate-200/80">
@@ -127,7 +130,7 @@ export default function Sidebar({ open, onClose }) {
           {NAV_GROUPS.map((group) => (
             <div key={group.title}>
               <p className="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">
-                {group.title}
+                {t.nav.groups[group.title] || group.title}
               </p>
               <div className="space-y-0.5">
                 {group.items.map((item) => (
@@ -138,7 +141,7 @@ export default function Sidebar({ open, onClose }) {
                     className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
                   >
                     <item.icon size={17} />
-                    <span className="flex-1 truncate">{item.label}</span>
+                    <span className="flex-1 truncate">{t.nav.items[item.to] || item.label}</span>
                     {item.badge && (
                       <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-primary-100 text-primary-700">
                         {item.badge}
@@ -151,12 +154,15 @@ export default function Sidebar({ open, onClose }) {
           ))}
         </nav>
 
-        <div className="p-3 border-t border-slate-100">
+        <div className="p-3 border-t border-slate-100 space-y-2">
+          <div className="flex items-center justify-between px-1">
+            <LanguageSelector value={language} onChange={setLanguage} className="w-full justify-between" />
+          </div>
           <button
             onClick={() => navigate('/app/setup')}
             className="w-full flex items-center justify-between p-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-700"
           >
-            <span>Manage Workspaces</span>
+            <span>{t.nav.manageWorkspaces}</span>
             <ChevronRight size={14} />
           </button>
         </div>

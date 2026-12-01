@@ -693,14 +693,20 @@ Provide a clear, concise answer (2-5 sentences) citing exact numbers from the ve
     return {"reply": reply, "data_used": context.get("summary"), "language": lang, "mode": "llm"}
 
 
-def extract_transaction_from_text(raw_text: str) -> dict:
-    """Convert NLP/OCR text into a structured transaction dict (LLM + deterministic fallback)."""
+def extract_transaction_from_text(raw_text: str, language: str = "English") -> dict:
+    """Convert NLP/OCR text (including English, Hindi, Marathi voice-to-text) into a structured transaction dict."""
     from services.receipt_parser import parse_receipt_text, parse_money, parse_receipt_date, infer_category
+
+    lang = normalize_language(language)
 
     def _rule_extract(txt: str) -> dict:
         parsed = parse_receipt_text(txt)
         low = txt.lower()
-        tx_type = "purchase" if any(w in low for w in ("bought", "purchased", "restock", "purchase")) else "sale"
+        tx_type = (
+            "purchase"
+            if any(w in low for w in ("bought", "purchased", "restock", "purchase", "खरीद", "खरेदी", "विकत", "लिया", "घेतले"))
+            else "sale"
+        )
         items = parsed.get("items") or []
         first_item = items[0] if items else {}
         qty = first_item.get("quantity")
@@ -741,7 +747,7 @@ def extract_transaction_from_text(raw_text: str) -> dict:
         return _rule_extract(raw_text)
 
     prompt = f"""
-Extract structured business transaction data from the text below.
+Extract structured business transaction data from the text below (which may be typed or voice-transcribed in English, Hindi, or Marathi; selected language: {lang}).
 Return ONLY a valid JSON object with these fields (use null for any field not found):
 {{
   "transaction_type": "sale" or "purchase" or null,

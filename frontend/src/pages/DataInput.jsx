@@ -1,10 +1,18 @@
-import React, { useState } from 'react'
-import { FileSpreadsheet, MessageSquare, CheckCircle2, ArrowRight } from 'lucide-react'
+import React, { useState, useRef, useEffect } from 'react'
+import { FileSpreadsheet, MessageSquare, CheckCircle2, ArrowRight, Mic, MicOff } from 'lucide-react'
 import api from '../services/api'
 import { useBusiness } from '../context/BusinessContext'
+import { useLanguage } from '../context/LanguageContext'
 import NoBusiness from '../components/NoBusiness'
 import PageHeader from '../components/PageHeader'
+import LanguageSelector from '../components/LanguageSelector'
 import toast from 'react-hot-toast'
+
+const SPEECH_LANG_MAP = {
+  English: 'en-IN',
+  Hindi: 'hi-IN',
+  Marathi: 'mr-IN',
+}
 
 const STANDARD_FIELDS = [
   'date', 'product', 'category', 'quantity', 'unit_price',
@@ -13,6 +21,8 @@ const STANDARD_FIELDS = [
 
 export default function DataInput() {
   const { activeBusiness } = useBusiness()
+  const { language, setLanguage, t } = useLanguage()
+  const p = t.pages.dataInput
   const [tab, setTab] = useState('csv')
   const [session, setSession] = useState(null)
   const [mappings, setMappings] = useState({})
@@ -20,9 +30,74 @@ export default function DataInput() {
   const [nlpText, setNlpText] = useState('')
   const [nlpExtracted, setNlpExtracted] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [listening, setListening] = useState(false)
+  const recognitionRef = useRef(null)
+
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.stop()
+      } catch {
+        // ignore cleanup errors
+      }
+    }
+  }, [])
 
   if (!activeBusiness) return <NoBusiness />
   const bizId = activeBusiness.id
+
+  const toggleVoiceInput = () => {
+    if (listening) {
+      try {
+        recognitionRef.current?.stop()
+      } catch {
+        // ignore
+      }
+      setListening(false)
+      return
+    }
+    const SpeechRec = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition)
+    if (!SpeechRec) {
+      toast.error('Voice-to-text is not supported in this browser. Please use Chrome or Edge.')
+      return
+    }
+    try {
+      const rec = new SpeechRec()
+      rec.lang = SPEECH_LANG_MAP[language] || 'en-IN'
+      rec.continuous = true
+      rec.interimResults = true
+      const baseText = nlpText.trim()
+      rec.onresult = (event) => {
+        let finalTranscript = ''
+        let interimTranscript = ''
+        for (let i = 0; i < event.results.length; i += 1) {
+          const chunk = event.results[i][0]?.transcript || ''
+          if (event.results[i].isFinal) {
+            finalTranscript += `${chunk} `
+          } else {
+            interimTranscript += chunk
+          }
+        }
+        const combined = [baseText, finalTranscript.trim(), interimTranscript.trim()].filter(Boolean).join(' ')
+        setNlpText(combined)
+      }
+      rec.onerror = (ev) => {
+        setListening(false)
+        if (ev?.error && ev.error !== 'aborted') {
+          toast.error(`Voice recognition error: ${ev.error}`)
+        }
+      }
+      rec.onend = () => {
+        setListening(false)
+      }
+      recognitionRef.current = rec
+      rec.start()
+      setListening(true)
+    } catch {
+      setListening(false)
+      toast.error('Could not start microphone')
+    }
+  }
 
   const handleCsvUpload = async (file) => {
     if (!file) return
@@ -69,7 +144,7 @@ export default function DataInput() {
     if (!nlpText.trim()) return
     setLoading(true)
     try {
-      const r = await api.post(`/businesses/${bizId}/data-input/nlp-extract`, { text: nlpText })
+      const r = await api.post(`/businesses/${bizId}/data-input/nlp-extract`, { text: nlpText, language })
       setNlpExtracted(r.data.extracted)
     } catch {
       toast.error('Extraction failed')
@@ -95,8 +170,9 @@ export default function DataInput() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="CSV / Excel & Quick Text Entry"
-        subtitle="Bulk import historical spreadsheets or log single transactions using natural language."
+        title={p.title}
+        subtitle={p.subtitle}
+        actions={<LanguageSelector value={language} onChange={setLanguage} />}
       />
 
       <div className="inline-flex rounded-xl bg-white border border-slate-200 p-1">
@@ -106,7 +182,7 @@ export default function DataInput() {
             tab === 'csv' ? 'bg-primary-600 text-white' : 'text-slate-600'
           }`}
         >
-          <FileSpreadsheet size={15} /> CSV / Excel Import
+          <FileSpreadsheet size={15} /> {p.csvTab}
         </button>
         <button
           onClick={() => setTab('nlp')}
@@ -114,7 +190,7 @@ export default function DataInput() {
             tab === 'nlp' ? 'bg-primary-600 text-white' : 'text-slate-600'
           }`}
         >
-          <MessageSquare size={15} /> Natural Language Entry
+          <MessageSquare size={15} /> {p.nlpTab}
         </button>
       </div>
 
@@ -164,16 +240,35 @@ export default function DataInput() {
         </div>
       ) : (
         <div className="card space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-slate-500">{p.voiceHint}</p>
+            {listening && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 text-xs font-semibold animate-pulse">
+                <span className="w-2 h-2 rounded-full bg-rose-600" />
+                {p.listening}
+              </span>
+            )}
+          </div>
           <textarea
             rows={3}
             className="input-field"
             value={nlpText}
             onChange={(e) => setNlpText(e.target.value)}
-            placeholder="Example: Sold 5 kg Basmati Rice for Rs 300 on 2026-11-28"
+            placeholder={p.placeholder}
           />
-          <button onClick={handleNlpExtract} disabled={loading || !nlpText.trim()} className="btn-primary">
-            Extract Fields
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleVoiceInput}
+              className={listening ? 'btn-danger' : 'btn-secondary'}
+            >
+              {listening ? <MicOff size={16} /> : <Mic size={16} />}
+              {listening ? p.voiceStop : p.voiceStart}
+            </button>
+            <button onClick={handleNlpExtract} disabled={loading || !nlpText.trim()} className="btn-primary">
+              {p.extractBtn}
+            </button>
+          </div>
           {nlpExtracted && (
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
@@ -190,7 +285,7 @@ export default function DataInput() {
                   <input type="number" className="input-field mt-1" value={nlpExtracted.amount || ''} onChange={(e) => setNlpExtracted({ ...nlpExtracted, amount: Number(e.target.value) })} />
                 </div>
               </div>
-              <button onClick={handleNlpConfirm} disabled={loading} className="btn-primary">Confirm & Save</button>
+              <button onClick={handleNlpConfirm} disabled={loading} className="btn-primary">{p.confirmBtn}</button>
             </div>
           )}
         </div>
