@@ -128,4 +128,81 @@ describe('Additional Features UI', () => {
       expect(posterCalls).toHaveLength(2)
     })
   })
+
+  it('switches to Reel & Video Generator tab and generates a business reel', async () => {
+    mockPost.mockImplementation((url) => {
+      if (url.includes('/reels/generate')) {
+        return Promise.resolve({
+          data: {
+            reel_id: '22222222-2222-2222-2222-222222222222',
+            platform: 'Facebook',
+            platform_format_label: 'Facebook Reel (9:16 Vertical)',
+            aspect_ratio: '9:16',
+            width: 720,
+            height: 1280,
+            duration_seconds: 15,
+            style_label: 'Modern Indigo',
+            language: 'English',
+            business_name: 'Sahyadri Mart',
+            call_to_action: 'Shop now — DM or visit us today!',
+            caption: 'Upgrade your day with Indrayani Rice from Sahyadri Mart!',
+            hashtags: ['#Reels', '#SahyadriMart'],
+            music_suggestion: 'Warm Acoustic Groove · 110 BPM',
+            palette: {
+              bg_top: '#1e1b4b',
+              bg_bottom: '#4f46e5',
+              card: '#0f172a',
+              accent: '#10b981',
+              badge_bg: '#f59e0b',
+              badge_text: '#0f172a',
+              text_main: '#ffffff',
+              text_muted: '#cbd5e1',
+            },
+            scenes: [
+              {
+                scene_number: 1,
+                title: 'STOP & LOOK',
+                overlay_text: 'Spotlight: Indrayani Rice',
+                subtext: 'Sahyadri Mart · Grocery',
+                voiceover: 'Upgrade your day with Indrayani Rice!',
+                duration_sec: 7.5,
+                animation: 'zoom_in',
+              },
+              {
+                scene_number: 2,
+                title: 'CLAIM YOURS TODAY',
+                overlay_text: 'Shop now — DM or visit us today!',
+                subtext: 'Sahyadri Mart',
+                voiceover: 'Visit us today!',
+                duration_sec: 7.5,
+                animation: 'cta_pop',
+              },
+            ],
+          },
+        })
+      }
+      return Promise.resolve({ data: {} })
+    })
+
+    render(
+      <MemoryRouter>
+        <SocialGenerator />
+      </MemoryRouter>
+    )
+
+    fireEvent.click(await screen.findByRole('tab', { name: /Reel & Video Generator/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Facebook Reels/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Generate Facebook Reel Video/i }))
+
+    await waitFor(() => {
+      expect(mockPost).toHaveBeenCalledWith(
+        '/businesses/1/reels/generate',
+        expect.objectContaining({ platform: 'Facebook', duration_seconds: 15 })
+      )
+    })
+
+    expect(await screen.findByText(/Ready-to-Post Facebook Caption/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Download Facebook Reel Video/i })).toBeInTheDocument()
+    expect(screen.getByText(/Reel Storyboard & Voiceover Script/i)).toBeInTheDocument()
+  })
 })

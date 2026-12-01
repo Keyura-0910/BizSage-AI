@@ -37,6 +37,8 @@ POSTER_LAYOUTS: Dict[str, Dict[str, Any]] = {
     "facebook_post": {"platform": "Facebook", "width": 1200, "height": 630, "aspect": "16:9", "label": "Facebook Post (1200×630)"},
     "whatsapp_promo": {"platform": "WhatsApp", "width": 1080, "height": 1350, "aspect": "3:4", "label": "WhatsApp Promo (1080×1350)"},
     "linkedin_post": {"platform": "LinkedIn", "width": 1200, "height": 628, "aspect": "16:9", "label": "LinkedIn Post (1200×628)"},
+    "youtube_thumbnail": {"platform": "YouTube", "width": 1280, "height": 720, "aspect": "16:9", "label": "YouTube Thumbnail (1280×720)"},
+    "x_post": {"platform": "X", "width": 1200, "height": 675, "aspect": "16:9", "label": "X (Twitter) Post (1200×675)"},
 }
 
 DEFAULT_LAYOUT_FOR_PLATFORM = {
@@ -44,6 +46,10 @@ DEFAULT_LAYOUT_FOR_PLATFORM = {
     "facebook": "facebook_post",
     "whatsapp": "whatsapp_promo",
     "linkedin": "linkedin_post",
+    "youtube": "youtube_thumbnail",
+    "youtube shorts": "instagram_story",
+    "x": "x_post",
+    "twitter": "x_post",
 }
 
 DESIGN_STYLES: Dict[str, Dict[str, Any]] = {
@@ -105,8 +111,30 @@ DESIGN_STYLES: Dict[str, Dict[str, Any]] = {
 }
 
 
-def _load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
-    candidates = (
+def _has_devanagari(text: Optional[str]) -> bool:
+    return bool(text and any("\u0900" <= ch <= "\u097F" for ch in text))
+
+
+def _load_font(size: int, bold: bool = False, devanagari: bool = False) -> ImageFont.FreeTypeFont:
+    dev_candidates = (
+        [
+            r"C:\Windows\Fonts\NirmalaB.ttf",
+            r"C:\Windows\Fonts\Nirmala.ttf",
+            r"C:\Windows\Fonts\mangalb.ttf",
+            r"C:\Windows\Fonts\mangal.ttf",
+            "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf",
+            "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
+            "/usr/share/fonts/truetype/lohit-devanagari/Lohit-Devanagari.ttf",
+        ]
+        if bold
+        else [
+            r"C:\Windows\Fonts\Nirmala.ttf",
+            r"C:\Windows\Fonts\mangal.ttf",
+            "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
+            "/usr/share/fonts/truetype/lohit-devanagari/Lohit-Devanagari.ttf",
+        ]
+    )
+    candidates = (dev_candidates if devanagari else []) + (
         [
             r"C:\Windows\Fonts\arialbd.ttf",
             r"C:\Windows\Fonts\segoeuib.ttf",
@@ -244,13 +272,19 @@ def _render_poster_image(
     inner_w = width - 2 * inner_x
     scale = min(width, height) / 1080.0
 
-    font_brand = _load_font(max(22, int(28 * scale)), bold=True)
-    font_sub = _load_font(max(16, int(20 * scale)), bold=False)
-    font_badge = _load_font(max(20, int(26 * scale)), bold=True)
-    font_head = _load_font(max(32, int(52 * scale)), bold=True)
-    font_prod = _load_font(max(22, int(30 * scale)), bold=True)
-    font_body = _load_font(max(18, int(24 * scale)), bold=False)
-    font_cta = _load_font(max(20, int(26 * scale)), bold=True)
+    font_brand = _load_font(max(22, int(28 * scale)), bold=True, devanagari=_has_devanagari(business_name))
+    font_sub = _load_font(max(16, int(20 * scale)), bold=False, devanagari=_has_devanagari(business_type) or _has_devanagari(contact_text))
+    font_badge = _load_font(max(20, int(26 * scale)), bold=True, devanagari=_has_devanagari(offer_text))
+    font_head = _load_font(max(32, int(52 * scale)), bold=True, devanagari=_has_devanagari(headline))
+    font_prod = _load_font(max(22, int(30 * scale)), bold=True, devanagari=_has_devanagari(product_line))
+    font_body = _load_font(max(18, int(24 * scale)), bold=False, devanagari=_has_devanagari(details_text))
+    font_cta = _load_font(max(20, int(26 * scale)), bold=True, devanagari=_has_devanagari(cta_text))
+
+
+
+
+
+
 
     curr_y = pad + int(height * 0.05)
 

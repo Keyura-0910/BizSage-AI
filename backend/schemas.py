@@ -531,6 +531,23 @@ class PosterGenerateRequest(BaseModel):
     campaign_context: Optional[dict] = None
 
 
+class ReelGenerateRequest(BaseModel):
+    business_id: Optional[int] = None
+    product_id: Optional[int] = None
+    platform: str = "Instagram"         # Instagram | Facebook | LinkedIn | YouTube | WhatsApp | X
+    style: str = "modern_gradient"      # modern_gradient | minimalist_studio | luxury_editorial | vibrant_pop | festive_flyer
+    tone: str = "Friendly"              # Friendly | Professional | Urgent | Festive | Informative
+    duration_seconds: int = 15          # 10 | 15 | 20 | 30
+    headline: Optional[str] = None
+    promotional_offer: Optional[str] = None
+    target_audience: Optional[str] = None
+    marketing_objective: Optional[str] = None
+    call_to_action: Optional[str] = None
+    contact_info: Optional[str] = None
+    language: str = "English"
+    campaign_context: Optional[dict] = None
+
+
 # ─────────────────── Purchase Management ───────────────────
 
 class PurchaseCreateRequest(BaseModel):

@@ -427,3 +427,76 @@ def test_campaign_to_poster_integration(client, ctx):
     assert data["offer"] == camp["suggested_discount"]
     assert data["product_name"] == "Indrayani Rice"
 
+
+# ─────────────────── 17. Reel & Video Generation ───────────────────
+
+@pytest.mark.parametrize(
+    "platform,expected_aspect,expected_w,expected_h",
+    [
+        ("Instagram", "9:16", 720, 1280),
+        ("Facebook", "9:16", 720, 1280),
+        ("YouTube Shorts", "9:16", 720, 1280),
+        ("LinkedIn", "16:9", 1280, 720),
+    ],
+)
+def test_reel_generation_platforms_and_business_grounding(client, ctx, platform, expected_aspect, expected_w, expected_h):
+    biz_id = ctx["biz_id"]
+    hdrs = ctx["headers"]
+
+    res = client.post(
+        f"/api/businesses/{biz_id}/reels/generate",
+        headers=hdrs,
+        json={
+            "product_id": ctx["stocked_prod"]["id"],
+            "platform": platform,
+            "style": "modern_gradient",
+            "duration_seconds": 15,
+            "promotional_offer": "15% OFF",
+        },
+    )
+    assert res.status_code == 200, res.text
+    r = res.json()
+    assert r["platform"] == platform
+    assert r["aspect_ratio"] == expected_aspect
+    assert r["width"] == expected_w
+    assert r["height"] == expected_h
+    assert r["business_name"] == "Sahyadri Mart"
+    assert r["product"]["name"] == "Indrayani Rice"
+    assert len(r["scenes"]) == 4
+    assert r["scenes"][0]["preview_data_url"].startswith("data:image/png;base64,")
+    assert "Indrayani Rice" in r["caption"]
+    assert r["hashtags"]
+
+    if r["video_available"]:
+        dl = client.get(r["download_video_url"])
+        assert dl.status_code == 200
+        assert len(dl.content) > 512
+
+
+def test_multilingual_and_campaign_reel_generation(client, ctx):
+    biz_id = ctx["biz_id"]
+    hdrs = ctx["headers"]
+
+    camp = client.post(
+        f"/api/businesses/{biz_id}/campaigns/generate",
+        headers=hdrs,
+        json={"product_ids": [ctx["stocked_prod"]["id"]], "discount_pct": 12, "budget": 1000, "language": "Hindi"},
+    ).json()
+
+    reel_res = client.post(
+        f"/api/businesses/{biz_id}/reels/generate",
+        headers=hdrs,
+        json={
+            "platform": "Instagram",
+            "language": "Hindi",
+            "duration_seconds": 10,
+            "campaign_context": camp,
+        },
+    )
+    assert reel_res.status_code == 200, reel_res.text
+    data = reel_res.json()
+    assert data["language"] == "Hindi"
+    assert data["campaign_linked"] is True
+    assert data["duration_seconds"] == 10
+    assert any("\u0900" <= ch <= "\u097F" for ch in data["caption"])
+
