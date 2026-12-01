@@ -10,6 +10,15 @@
 
 **BizSage AI – Smart Business Intelligence** is an AI-powered small-business operations and decision-support platform. It combines receipt & handwritten bill OCR, spreadsheet ingestion, deterministic financial analytics, inventory & purchase tracking, 7-day machine-learning sales forecasting, multilingual Generative AI insights/chat, marketing campaign planning, and social media content + promotional poster generation inside one full-stack web application.
 
+### Live Cloud Deployment (₹0 Free Tier)
+
+- **Live Web App (Cloudflare Pages Free):** https://bizsage-ai.pages.dev
+- **Live Backend API (Render Free Docker):** https://bizsage-ai-backend.onrender.com
+- **Interactive Swagger API Docs:** https://bizsage-ai-backend.onrender.com/docs
+- **Database (Neon Free PostgreSQL):** Managed PostgreSQL 18 (`aws-ap-southeast-1`, Singapore)
+
+> **Cold-Start Note:** Because the backend runs on Render's Free compute tier (spins down after 15 minutes of inactivity), the very first request after an idle period may take ~45–60 seconds while the container wakes up.
+
 ---
 
 ## Table of Contents
@@ -91,7 +100,7 @@ Small-business owners typically lack enterprise ERP or BI software and face four
 
 - **Frontend**: React 18.3, Vite 5.3, Tailwind CSS 3.4, React Router 6, Recharts 2.12, Axios 1.7, Lucide React, React Hot Toast
 - **Backend**: Python 3.11+ (tested on Python 3.14), FastAPI 0.141, Uvicorn 0.52, Pydantic v2, SQLAlchemy 2.0
-- **Database**: SQLite (WAL mode & foreign keys enabled; configurable via `DATABASE_URL`)
+- **Database**: SQLite (local development with WAL mode & foreign keys) and **PostgreSQL 18** via `psycopg` v3 (`DATABASE_URL`, hosted on Neon Free in production)
 - **OCR & Computer Vision**: OpenCV (`opencv-python-headless` 5.0), PyMuPDF (`pymupdf` 1.28), Pillow 12.3, `pytesseract` 0.3.13, RapidFuzz 3.14
 - **ML & Data**: pandas 3.0, NumPy 2.5, scikit-learn 1.9, openpyxl 3.1, xlrd 2.0
 - **Generative AI**: Google GenAI SDK (`google-genai` 2.19 — Gemini Vision, Gemini text, Imagen 3), OpenAI SDK 3.2 (optional provider)
@@ -191,6 +200,8 @@ BizSage-AI/
 │   ├── package.json
 │   ├── vite.config.js           # Dev proxy (/api -> 127.0.0.1:8000) & Vitest config
 │   ├── tailwind.config.js
+│   ├── public/
+│   │   └── _redirects           # Cloudflare Pages SPA fallback routing (/* /index.html 200)
 │   └── src/
 │       ├── App.jsx
 │       ├── main.jsx
@@ -203,10 +214,12 @@ BizSage-AI/
 ├── data/
 │   ├── grocery_demo.csv
 │   └── clothing_demo.csv
+├── .dockerignore
 ├── .env.example
 ├── .gitignore
-├── Dockerfile
+├── Dockerfile                   # Multi-stage build with Tesseract 5.5 + OpenCV + dynamic $PORT
 ├── docker-compose.yml
+├── render.yaml                  # Render Free Docker Blueprint configuration
 └── README.md
 ```
 
@@ -271,9 +284,9 @@ npm run dev
 
 ## 13. Database Configuration
 
-- Uses SQLite via SQLAlchemy (`backend/business_assistant.db` by default) or any SQLAlchemy-compatible database via `DATABASE_URL`.
-- Enables `PRAGMA foreign_keys=ON` and `PRAGMA journal_mode=WAL` for SQLite reliability.
-- `create_tables()` in `backend/database.py` creates all tables on startup and runs `ensure_schema_migrations()` for additive column upgrades.
+- **Local Development:** Defaults to SQLite via SQLAlchemy (`backend/business_assistant.db`) with `PRAGMA foreign_keys=ON` and `PRAGMA journal_mode=WAL`.
+- **Cloud Production (PostgreSQL):** Set `DATABASE_URL` to a PostgreSQL connection string (`postgres://` and `postgresql://` URLs are normalized automatically to `postgresql+psycopg://` with `pool_pre_ping=True` and `pool_recycle=300`).
+- `create_tables()` in `backend/database.py` creates all tables on startup and runs dialect-safe `ensure_schema_migrations()` (`TIMESTAMP` on PostgreSQL, `DATETIME` on SQLite).
 - **ORM Models (`backend/models.py`)**: `User`, `Business`, `Merchant`, `Product`, `Receipt`, `ReceiptItem`, `Transaction`, `Expense`, `InventoryMovement`.
 
 ---
@@ -285,15 +298,16 @@ npm run dev
 | `ENVIRONMENT` | `development` or `production` | `development` |
 | `SECRET_KEY` | HMAC-SHA256 signing key for auth tokens | Dev fallback (override in prod) |
 | `ALLOWED_ORIGINS` | Comma-separated allowed CORS origins | `localhost:5173,127.0.0.1:5173` |
-| `SERVE_FRONTEND` | Serve `frontend/dist` from FastAPI | `false` (`true` in Docker) |
-| `DATABASE_URL` | SQLAlchemy database connection URL | `sqlite:///./backend/business_assistant.db` |
+| `SERVE_FRONTEND` | Serve `frontend/dist` from FastAPI | `false` |
+| `DATABASE_URL` | SQLAlchemy database connection URL (SQLite or PostgreSQL) | `sqlite:///./backend/business_assistant.db` |
 | `LLM_PROVIDER` | `gemini` or `openai` | `gemini` |
-| `GEMINI_API_KEY` / `LLM_API_KEY` | API key for Gemini Vision, LLM text, & Imagen | *(blank = deterministic fallback)* |
-| `GEMINI_MODEL` | Gemini model ID | `gemini-2.5-flash` |
-| `IMAGEN_MODEL` | Google Imagen model ID | `imagen-3.0-generate-002` |
+| `GEMINI_API_KEY` / `LLM_API_KEY` | API key for Gemini Vision & LLM text | *(blank = deterministic fallback)* |
+| `GEMINI_MODEL` | Gemini model ID | `gemini-3.5-flash-lite` (Free tier) |
+| `IMAGEN_MODEL` | Google Imagen model ID (paid tier only) | `imagen-3.0-generate-002` |
 | `OPENAI_MODEL` | OpenAI model ID (when `LLM_PROVIDER=openai`) | `gpt-4o-mini` |
-| `TESSERACT_CMD` | Explicit path to `tesseract` binary | Auto-detected |
+| `TESSERACT_CMD` | Explicit path to `tesseract` binary | Auto-detected (`/usr/bin/tesseract` in Docker) |
 | `MAX_RECEIPT_FILE_SIZE_MB` | Maximum receipt upload size in MB | `10` |
+| `VITE_API_URL` | Frontend build-time API base URL (`frontend/`) | `/api` |
 
 ---
 
@@ -393,17 +407,35 @@ npm run build
 - **Verified Test Result**: **2 test files passed, 4 tests passed** (`Receipts.test.jsx` and `AdditionalFeatures.test.jsx`).
 - **Verified Build Result**: `vite build` succeeded cleanly, emitting production assets to `frontend/dist/`.
 
-*(Note: Live external Gemini Vision / Imagen API calls require a valid `GEMINI_API_KEY`; in environments without an API key or local Tesseract binary, automated tests mock external Gemini calls and verify local PyMuPDF, OpenCV, Pillow, and deterministic fallback paths.)*
+### Live Cloud Deployment Verification (`16/16` Checks Passed)
+
+Verified against the deployed production stack (`https://bizsage-ai.pages.dev` + `https://bizsage-ai-backend.onrender.com` + Neon PostgreSQL):
+- Frontend SPA routes (`/`, `/login`, `/register`, `/app/dashboard`, `/app/receipts`, `/app/social`) returned HTTP `200`, strict CORS enforced for `https://bizsage-ai.pages.dev`, and zero API secrets leaked into frontend assets.
+- Verified user registration/login, workspace setup, demo data load, CSV & `.xlsx` imports, `stock_in` inventory adjustment & low-stock alerts, Tesseract `5.5.0` + `gemini-3.5-flash-lite` OCR & confirmation, analytics KPIs, 7-day ML sales forecasting, AI Insights & Chat, campaign & social generation, PNG/JPG poster downloads, and consolidated report export.
+- Verified Neon PostgreSQL persistence across a live Render container restart (`100/100` transactions, `12/12` products, `1/1` receipts, identical revenue).
+
+### Cloud Hosting & Redeployment Guide
+
+1. **Architecture:**
+   - **Frontend:** Cloudflare Pages Free (`root_dir: frontend`, `npm run build`, output `dist`, `VITE_API_URL=https://bizsage-ai-backend.onrender.com/api`).
+   - **Backend:** Render Free Docker Web Service (`Dockerfile` + `render.yaml`, Singapore region, single Uvicorn worker, dynamic `$PORT`, Tesseract OCR `5.5.0` + OpenCV `5.0.0` + PyMuPDF).
+   - **Database:** Neon Free PostgreSQL (`aws-ap-southeast-1`, pooled connection string via `DATABASE_URL`).
+2. **Redeploying Future Updates:** Commit changes locally and push to `https://github.com/Keyura-0910/BizSage-AI` (`main`). Both Render (`autoDeploy: yes`) and Cloudflare Pages automatically rebuild and deploy while Neon retains all database data.
+
+*(Note: Live external Gemini Vision / Imagen API calls require a valid `GEMINI_API_KEY`; in offline/test environments without an API key or local Tesseract binary, automated unit tests mock external Gemini calls and verify local PyMuPDF, OpenCV, Pillow, and deterministic fallback paths.)*
 
 ---
 
 ## 23. Limitations
 
-- **Tesseract OCR on Windows**: Requires separate installation of the Tesseract binary (`UB-Mannheim.TesseractOCR`) if running offline image OCR without `GEMINI_API_KEY`.
-- **Handwritten Records**: Cursive or heavily smudged handwriting relies on Gemini Vision for strong accuracy; local Tesseract struggles with freeform handwriting.
-- **Poster Backgrounds**: Without `GEMINI_API_KEY` (or on tiers without Imagen access), `poster_generator.py` uses its programmatic Pillow renderer rather than diffusion-generated backgrounds.
-- **Forecasting Model**: `LinearRegression` on calendar features is lightweight and explainable, but does not model non-linear seasonality or external holidays.
-- **Database Concurrency**: Default SQLite configuration suits single-node deployments; high-concurrency multi-worker deployments should switch `DATABASE_URL` to PostgreSQL.
+- **Ephemeral Cloud Disk (Render Free):** Uploaded raw receipt files (`uploads/receipts/`) and server-cached poster images (`uploads/posters/`) reside on Render's temporary filesystem and reset after idle spin-down or restart. Structured receipt metadata, line items, transactions, and analytics persist in Neon PostgreSQL, and poster downloads in `SocialGenerator.jsx` fall back client-side via `image_data_url`.
+- **Render Free Idle Spin-Down:** Free backend instances sleep after 15 minutes of inactivity (~45–60s cold-start on the next request).
+- **Gemini Free-Tier Data Handling:** On the Gemini API Free tier (without Cloud Billing linked), Google's terms may allow submitted prompts/content to be used for product improvement—avoid submitting confidential business data.
+- **Tesseract OCR on Windows:** Requires separate installation of the Tesseract binary (`UB-Mannheim.TesseractOCR`) if running local offline image OCR outside Docker.
+- **Handwritten Records:** Cursive or heavily smudged handwriting relies on Gemini Vision for strong accuracy; local Tesseract struggles with freeform handwriting.
+- **Poster Backgrounds:** Without `GEMINI_API_KEY` (or on Free tiers where Imagen is unavailable), `poster_generator.py` uses its programmatic Pillow renderer rather than diffusion-generated backgrounds.
+- **Forecasting Model:** `LinearRegression` on calendar features is lightweight and explainable, but does not model non-linear seasonality or external holidays.
+- **Database Concurrency:** Local SQLite suits single-node development; cloud production uses PostgreSQL via `DATABASE_URL`.
 
 ---
 
