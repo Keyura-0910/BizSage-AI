@@ -11,20 +11,35 @@ logger = logging.getLogger(__name__)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB_PATH = os.path.join(BASE_DIR, "business_assistant.db")
-DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{DEFAULT_DB_PATH}").strip()
 
-connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
 
-engine = create_engine(
-    DATABASE_URL,
-    connect_args=connect_args,
-    pool_pre_ping=True,
+def normalize_database_url(url: str) -> str:
+    """Ensure PostgreSQL URLs use SQLAlchemy's psycopg v3 driver cleanly."""
+    clean = (url or "").strip()
+    if clean.startswith("postgres://"):
+        return "postgresql+psycopg://" + clean[len("postgres://"):]
+    if clean.startswith("postgresql://"):
+        return "postgresql+psycopg://" + clean[len("postgresql://"):]
+    return clean
+
+
+DATABASE_URL = normalize_database_url(
+    os.getenv("DATABASE_URL", f"sqlite:///{DEFAULT_DB_PATH}")
 )
+IS_SQLITE = DATABASE_URL.startswith("sqlite")
+
+connect_args = {"check_same_thread": False} if IS_SQLITE else {}
+engine_kwargs = {"connect_args": connect_args, "pool_pre_ping": True}
+if not IS_SQLITE:
+    # Recycle idle pooled connections cleanly for serverless PostgreSQL (e.g., Neon)
+    engine_kwargs["pool_recycle"] = 300
+
+engine = create_engine(DATABASE_URL, **engine_kwargs)
 
 
 @event.listens_for(Engine, "connect")
 def _set_sqlite_pragma(dbapi_connection, connection_record):
-    if DATABASE_URL.startswith("sqlite"):
+    if IS_SQLITE:
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.execute("PRAGMA journal_mode=WAL")
@@ -59,10 +74,11 @@ def _ensure_column(conn, table_name: str, column_name: str, column_sql: str):
 
 def ensure_schema_migrations():
     """Apply additive non-destructive migrations for existing databases."""
+    datetime_type = "DATETIME" if engine.dialect.name == "sqlite" else "TIMESTAMP"
     with engine.begin() as conn:
         # Products inventory audit tracking columns
         _ensure_column(conn, "products", "verified_stock", "FLOAT")
-        _ensure_column(conn, "products", "last_verified_at", "DATETIME")
+        _ensure_column(conn, "products", "last_verified_at", datetime_type)
         _ensure_column(conn, "products", "inferred_stock_delta", "FLOAT DEFAULT 0.0")
         # Transactions receipt linkage columns
         _ensure_column(conn, "transactions", "receipt_id", "INTEGER")

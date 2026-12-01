@@ -162,8 +162,56 @@ export default function SocialGenerator() {
     }
   }
 
+  const downloadFromDataUrl = async (dataUrl, fmt, filename) => {
+    const triggerDownload = (href) => {
+      const a = document.createElement('a')
+      a.href = href
+      a.download = filename
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+    }
+
+    if (fmt === 'png' && dataUrl.startsWith('data:image/png')) {
+      triggerDownload(dataUrl)
+      return
+    }
+
+    try {
+      const img = new Image()
+      await new Promise((resolve, reject) => {
+        img.onload = resolve
+        img.onerror = reject
+        img.src = dataUrl
+      })
+      const canvas = document.createElement('canvas')
+      canvas.width = img.naturalWidth || poster.width || 1080
+      canvas.height = img.naturalHeight || poster.height || 1080
+      const ctx = canvas.getContext('2d')
+      if (ctx) {
+        if (fmt === 'jpg') {
+          ctx.fillStyle = '#ffffff'
+          ctx.fillRect(0, 0, canvas.width, canvas.height)
+        }
+        ctx.drawImage(img, 0, 0)
+        const mime = fmt === 'jpg' ? 'image/jpeg' : 'image/png'
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, mime, 0.94))
+        if (blob) {
+          const url = window.URL.createObjectURL(blob)
+          triggerDownload(url)
+          window.URL.revokeObjectURL(url)
+          return
+        }
+      }
+    } catch {
+      // Fall through to direct data URL download
+    }
+    triggerDownload(dataUrl)
+  }
+
   const downloadPoster = async (fmt) => {
     if (!poster?.poster_id) return
+    const filename = `${activeBusiness.business_name.replace(/\s+/g, '_').toLowerCase()}_${poster.layout}.${fmt}`
     try {
       const res = await api.get(`/posters/${poster.poster_id}/image`, {
         params: { format: fmt, download: 1 },
@@ -172,13 +220,18 @@ export default function SocialGenerator() {
       const url = window.URL.createObjectURL(res.data)
       const a = document.createElement('a')
       a.href = url
-      a.download = `${activeBusiness.business_name.replace(/\s+/g, '_').toLowerCase()}_${poster.layout}.${fmt}`
+      a.download = filename
       document.body.appendChild(a)
       a.click()
       a.remove()
       window.URL.revokeObjectURL(url)
       toast.success(`Poster downloaded as ${fmt.toUpperCase()}`)
     } catch {
+      if (poster.image_data_url) {
+        await downloadFromDataUrl(poster.image_data_url, fmt, filename)
+        toast.success(`Poster downloaded as ${fmt.toUpperCase()}`)
+        return
+      }
       toast.error(`Failed to download ${fmt.toUpperCase()} poster`)
     }
   }

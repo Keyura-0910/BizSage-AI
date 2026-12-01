@@ -1,0 +1,28 @@
+# Git & IDE metadata
+.git
+.gitignore
+.vscode
+.idea
+
+# Local environment secrets
+.env
+.env.*
+!.env.example
+
+# Local SQLite databases & temporary uploads
+backend/*.db
+backend/*.db-shm
+backend/*.db-wal
+backend/uploads
+uploads
+
+# Python caches & local test artifacts
+backend/__pycache__
+backend/**/__pycache__
+backend/.pytest_cache
+backend/test_*.py
+backend/test_result*.txt
+
+# Frontend build caches (Stage 1 builds fresh from source)
+frontend/node_modules
+frontend/dist

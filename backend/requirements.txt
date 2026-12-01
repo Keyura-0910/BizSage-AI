@@ -13,6 +13,7 @@ pydantic[email]==2.13.4
 # ── Database ──
 sqlalchemy==2.0.52
 aiosqlite==0.22.1
+psycopg[binary]>=3.2.0
 
 # ── Data processing ──
 pandas==3.0.5
