@@ -47,7 +47,7 @@ def _get_gemini_config() -> Tuple[str, str]:
         provider = os.getenv("LLM_PROVIDER", "gemini").lower().strip()
         if provider == "gemini":
             api_key = (os.getenv("LLM_API_KEY") or "").strip()
-    model = (os.getenv("GEMINI_MODEL") or "gemini-2.5-flash").strip()
+    model = (os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite").strip()
     return api_key, model
 
 
@@ -524,8 +524,10 @@ def extract_receipt_with_gemini(
         }
         config = types.GenerateContentConfig(**config_kwargs)
 
-        response = client.models.generate_content(
-            model=model,
+        from services.ai_service import call_gemini_with_retry
+        response, used_model = call_gemini_with_retry(
+            client=client,
+            primary_model=model,
             contents=contents,
             config=config,
         )
@@ -547,7 +549,7 @@ def extract_receipt_with_gemini(
             }
 
         normalized = normalize_receipt_payload(parsed, raw_ocr_text=parsed.get("raw_ocr_text") or text_hint)
-        normalized["ocr_engine"] = f"gemini:{model}"
+        normalized["ocr_engine"] = f"gemini:{used_model}"
         return {"success": True, "data": normalized, "error": None, "error_code": None}
 
     except json.JSONDecodeError as e:

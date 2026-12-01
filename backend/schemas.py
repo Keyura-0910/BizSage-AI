@@ -512,6 +512,8 @@ class SocialGenerateRequest(BaseModel):
     content_type: str = "Promotional Post"
     language: str = "English"
     promotional_offer: Optional[str] = None
+
+
     campaign_context: Optional[dict] = None
 
 
@@ -537,7 +539,9 @@ class ReelGenerateRequest(BaseModel):
     platform: str = "Instagram"         # Instagram | Facebook | LinkedIn | YouTube | WhatsApp | X
     style: str = "modern_gradient"      # modern_gradient | minimalist_studio | luxury_editorial | vibrant_pop | festive_flyer
     tone: str = "Friendly"              # Friendly | Professional | Urgent | Festive | Informative
-    duration_seconds: int = 15          # 10 | 15 | 20 | 30
+    duration_seconds: int = 20          # 15 | 20 | 30 | 45
+    include_voiceover: bool = True
+    voice_style: str = "Warm & Friendly"  # Warm & Friendly | Energetic Promo | Professional Brand
     headline: Optional[str] = None
     promotional_offer: Optional[str] = None
     target_audience: Optional[str] = None

@@ -178,27 +178,33 @@ def _try_generate_imagen_background(
     provider, api_key, _ = _get_llm_config()
     if not api_key or provider != "gemini":
         return None
-    imagen_model = (os.getenv("IMAGEN_MODEL") or "imagen-3.0-generate-002").strip()
+    env_model = (os.getenv("GEMINI_IMAGE_MODEL") or os.getenv("IMAGEN_MODEL") or "").strip()
+    candidates = [m for m in (env_model, "gemini-nano-banana-2.1", "gemini-3.1-flash-lite-image") if m and "imagen-3.0" not in m]
     try:
         from google import genai
         from google.genai import types
 
         client = genai.Client(api_key=api_key)
-        valid_ar = aspect_ratio if aspect_ratio in ("1:1", "16:9", "9:16", "4:3", "3:4") else "1:1"
-        resp = client.models.generate_images(
-            model=imagen_model,
-            prompt=prompt,
-            config=types.GenerateImagesConfig(
-                number_of_images=1,
-                aspect_ratio=valid_ar,
-                output_mime_type="image/png",
-            ),
-        )
-        if resp and getattr(resp, "generated_images", None):
-            img_bytes = resp.generated_images[0].image.image_bytes
-            return Image.open(BytesIO(img_bytes)).convert("RGB")
+        for img_model in candidates:
+            try:
+                resp = client.models.generate_content(
+                    model=img_model,
+                    contents=f"{prompt} Aspect ratio {aspect_ratio}.",
+                    config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
+                )
+                cands = getattr(resp, "candidates", None) or []
+                for cand in cands:
+                    parts = getattr(getattr(cand, "content", None), "parts", None) or []
+                    for part in parts:
+                        inline = getattr(part, "inline_data", None)
+                        if inline and getattr(inline, "data", None):
+                            return Image.open(BytesIO(inline.data)).convert("RGB")
+            except Exception as exc:
+                logger.info("AI image background skipped on %s (%s); using programmatic engine.", img_model, exc)
+                if "429" in str(exc) or "RESOURCE_EXHAUSTED" in str(exc):
+                    break
     except Exception as e:
-        logger.warning("Imagen background generation unavailable (%s); rendering programmatic poster.", e)
+        logger.info("AI image background unavailable (%s); rendering programmatic poster.", e)
     return None
 
 
@@ -408,12 +414,35 @@ def generate_promotional_poster(
         price_part = f" — {sym}{product.selling_price:,.2f}" if product.selling_price is not None else ""
         product_line = f"{product.name}{price_part}"
 
+    _BIZ_TYPE_I18N = {
+        "Hindi": {
+            "grocery": "किराना स्टोर",
+            "clothing": "कपड़ों का शोरूम",
+            "restaurant": "रेस्टोरेंट",
+            "retail": "रिटेल स्टोर",
+            "other": "व्यापार",
+        },
+        "Marathi": {
+            "grocery": "किराणा दुकान",
+            "clothing": "कपड्यांचे दालन",
+            "restaurant": "रेस्टॉरंट",
+            "retail": "रिटेल दुकान",
+            "other": "व्यवसाय",
+        },
+    }
+    btype_display = _BIZ_TYPE_I18N.get(lang, {}).get((business.business_type or "").lower(), business.business_type)
+
     offer_text = (promotional_offer or camp.get("suggested_discount") or "").strip() or None
-    final_headline = (
-        (headline or "").strip()
-        or (camp.get("campaign_title") or "").strip()
-        or (f"Spotlight: {product.name}" if product else f"Special Deals at {business.business_name}")
-    )
+    if (headline or "").strip():
+        final_headline = headline.strip()
+    elif (camp.get("campaign_title") or "").strip():
+        final_headline = camp["campaign_title"].strip()
+    elif lang == "Hindi":
+        final_headline = f"विशेष आकर्षण: {product.name}" if product else f"{business.business_name} पर खास ऑफ़र"
+    elif lang == "Marathi":
+        final_headline = f"विशेष आकर्षण: {product.name}" if product else f"{business.business_name} मध्ये खास सवलत"
+    else:
+        final_headline = f"Spotlight: {product.name}" if product else f"Special Deals at {business.business_name}"
     audience = (target_audience or camp.get("target_audience") or "").strip()
     objective = (marketing_objective or camp.get("campaign_objective") or "").strip()
 
@@ -421,14 +450,28 @@ def generate_promotional_poster(
     if objective:
         detail_parts.append(objective)
     if audience:
-        detail_parts.append(f"For: {audience}")
+        prefix = "लक्ष्य:" if lang == "Hindi" else ("ग्राहक:" if lang == "Marathi" else "For:")
+        detail_parts.append(f"{prefix} {audience}")
     if camp.get("campaign_duration"):
-        detail_parts.append(f"Valid: {camp['campaign_duration']}")
-    details_text = " · ".join(detail_parts) or f"Fresh quality {business.business_type} essentials available now."
+        v_prefix = "अवधि:" if lang == "Hindi" else ("कालावधी:" if lang == "Marathi" else "Valid:")
+        detail_parts.append(f"{v_prefix} {camp['campaign_duration']}")
+    if detail_parts:
+        details_text = " · ".join(detail_parts)
+    elif lang == "Hindi":
+        details_text = f"{business.business_name} पर गुणवत्तापूर्ण {btype_display} उत्पाद अब उपलब्ध हैं।"
+    elif lang == "Marathi":
+        details_text = f"{business.business_name} मध्ये दर्जेदार {btype_display} उत्पादने आता उपलब्ध आहेत."
+    else:
+        details_text = f"Fresh quality {business.business_type} essentials available now."
 
-    cta_text = (call_to_action or "").strip() or (
-        "Order on WhatsApp Now" if layout_cfg["platform"] == "WhatsApp" else "Visit Us or Message to Order"
-    )
+    if (call_to_action or "").strip():
+        cta_text = call_to_action.strip()
+    elif lang == "Hindi":
+        cta_text = "व्हाट्सएप पर अभी ऑर्डर करें" if layout_cfg["platform"] == "WhatsApp" else "अभी संपर्क करें या स्टोर पर आएं"
+    elif lang == "Marathi":
+        cta_text = "व्हॉट्सअॅपवर आत्ताच ऑर्डर करा" if layout_cfg["platform"] == "WhatsApp" else "आजच संपर्क साधा किंवा भेट द्या"
+    else:
+        cta_text = "Order on WhatsApp Now" if layout_cfg["platform"] == "WhatsApp" else "Visit Us or Message to Order"
     contact_text = (contact_info or "").strip() or (
         f"{business.business_name} · {business.location}" if business.location else business.business_name
     )
@@ -446,7 +489,7 @@ def generate_promotional_poster(
         height=layout_cfg["height"],
         palette=palette,
         business_name=business.business_name,
-        business_type=business.business_type,
+        business_type=btype_display,
         headline=final_headline,
         product_line=product_line,
         offer_text=offer_text,

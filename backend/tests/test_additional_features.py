@@ -499,4 +499,31 @@ def test_multilingual_and_campaign_reel_generation(client, ctx):
     assert data["campaign_linked"] is True
     assert data["duration_seconds"] == 10
     assert any("\u0900" <= ch <= "\u097F" for ch in data["caption"])
+    assert "Sahyadri Mart" in data["voiceover_script"]
+    assert any("\u0900" <= ch <= "\u097F" for ch in data["voiceover_script"])
+
+
+# ─────────────────── 18. Social Media Generation History ───────────────────
+
+def test_social_generation_history_crud(client, ctx):
+    biz_id = ctx["biz_id"]
+    hdrs = ctx["headers"]
+
+    hist_res = client.get(f"/api/businesses/{biz_id}/social/history", headers=hdrs)
+    assert hist_res.status_code == 200, hist_res.text
+    items = hist_res.json()
+    assert len(items) >= 3
+    types_present = {i["generation_type"] for i in items}
+    assert {"caption", "poster", "reel"}.issubset(types_present)
+
+    # Filter by reel
+    reel_hist = client.get(f"/api/businesses/{biz_id}/social/history", headers=hdrs, params={"generation_type": "reel"})
+    assert reel_hist.status_code == 200
+    assert all(i["generation_type"] == "reel" for i in reel_hist.json())
+
+    # Delete first entry
+    target_id = items[0]["id"]
+    del_res = client.delete(f"/api/businesses/{biz_id}/social/history/{target_id}", headers=hdrs)
+    assert del_res.status_code == 200
+    assert del_res.json()["deleted"] is True
 

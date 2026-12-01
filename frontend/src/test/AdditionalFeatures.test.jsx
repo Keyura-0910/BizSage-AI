@@ -4,15 +4,22 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import CampaignPlanner from '../pages/CampaignPlanner'
 import SocialGenerator from '../pages/SocialGenerator'
+import Settings from '../pages/Settings'
 
 const mockGet = vi.fn()
 const mockPost = vi.fn()
+const mockDelete = vi.fn()
 
 vi.mock('../services/api', () => ({
   default: {
     get: (...args) => mockGet(...args),
     post: (...args) => mockPost(...args),
+    delete: (...args) => mockDelete(...args),
   },
+}))
+
+vi.mock('../context/AuthContext', () => ({
+  useAuth: () => ({ user: { name: 'Shweta', email: 'owner@example.com' }, logout: vi.fn() }),
 }))
 
 vi.mock('../context/BusinessContext', () => ({
@@ -68,14 +75,14 @@ describe('Additional Features UI', () => {
         return Promise.resolve({
           data: {
             platform: 'LinkedIn',
-            language: 'Hindi',
+            language: 'English',
             tone: 'Friendly',
-            short_caption: 'Sahyadri Mart: Indrayani Rice उपलब्ध है',
+            short_caption: 'Sahyadri Mart: Indrayani Rice available now',
             detailed_caption: 'Detailed post',
             promotional_message: 'Promo',
             advertisement_copy: 'Ad copy',
             hashtags: ['#SahyadriMart'],
-            call_to_action: 'संपर्क करें',
+            call_to_action: 'Message us now',
           },
         })
       }
@@ -102,20 +109,22 @@ describe('Additional Features UI', () => {
     )
 
     fireEvent.click(await screen.findByRole('button', { name: 'LinkedIn' }))
-    fireEvent.change(screen.getByLabelText('Output Language'), { target: { value: 'Hindi' } })
+    const langSelect = screen.getByLabelText('Output Language')
+    const optionValues = Array.from(langSelect.querySelectorAll('option')).map((o) => o.value)
+    expect(optionValues).toEqual(['English'])
     fireEvent.click(screen.getByRole('button', { name: /Generate LinkedIn Content & Poster/i }))
 
     await waitFor(() => {
       expect(mockPost).toHaveBeenCalledWith(
         '/businesses/1/social/generate',
-        expect.objectContaining({ platform: 'LinkedIn', language: 'Hindi' })
+        expect.objectContaining({ platform: 'LinkedIn', language: 'English' })
       )
       expect(mockPost).toHaveBeenCalledWith(
         '/businesses/1/posters/generate',
-        expect.objectContaining({ platform: 'LinkedIn', language: 'Hindi' })
+        expect.objectContaining({ platform: 'LinkedIn', language: 'English' })
       )
     })
-    expect(await screen.findByText(/Indrayani Rice उपलब्ध है/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Indrayani Rice available now/i)).toBeInTheDocument()
     expect(await screen.findByAltText(/Sahyadri Mart promotional poster/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Download PNG/i })).toBeInTheDocument()
 
@@ -145,6 +154,10 @@ describe('Additional Features UI', () => {
             language: 'English',
             business_name: 'Sahyadri Mart',
             call_to_action: 'Shop now — DM or visit us today!',
+            include_voiceover: true,
+            voice_style: 'Warm & Friendly',
+            voiceover_script: 'Welcome to Sahyadri Mart! Spotlight: Indrayani Rice.',
+            caption: 'Upgrade your day with Indrayani Rice from Sahyadri Mart!',
             caption: 'Upgrade your day with Indrayani Rice from Sahyadri Mart!',
             hashtags: ['#Reels', '#SahyadriMart'],
             music_suggestion: 'Warm Acoustic Groove · 110 BPM',
@@ -197,12 +210,80 @@ describe('Additional Features UI', () => {
     await waitFor(() => {
       expect(mockPost).toHaveBeenCalledWith(
         '/businesses/1/reels/generate',
-        expect.objectContaining({ platform: 'Facebook', duration_seconds: 15 })
+        expect.objectContaining({ platform: 'Facebook', duration_seconds: 20 })
       )
     })
 
     expect(await screen.findByText(/Ready-to-Post Facebook Caption/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Download Facebook Reel Video/i })).toBeInTheDocument()
-    expect(screen.getByText(/Reel Storyboard & Voiceover Script/i)).toBeInTheDocument()
+    expect(screen.getByText(/Business-Specific Voiceover Script/i)).toBeInTheDocument()
+    expect(screen.getByText(/Reel Storyboard & Scene Voiceover/i)).toBeInTheDocument()
+  })
+
+  it('shows multilingual Hindi UI and loads social generation history', async () => {
+    mockGet.mockImplementation((url) => {
+      if (url.includes('/social/history')) {
+        return Promise.resolve({
+          data: [
+            {
+              id: 99,
+              generation_type: 'caption',
+              platform: 'Instagram',
+              language: 'Hindi',
+              title: 'Instagram · Indrayani Rice',
+              summary: 'Sahyadri Mart पर Indrayani Rice उपलब्ध है',
+              created_at: '2026-12-01T12:00:00',
+              payload: {
+                platform: 'Instagram',
+                language: 'Hindi',
+                tone: 'Friendly',
+                short_caption: 'Sahyadri Mart पर Indrayani Rice उपलब्ध है',
+                detailed_caption: 'विस्तृत कैप्शन',
+                promotional_message: 'प्रचार संदेश',
+                advertisement_copy: 'विज्ञापन कॉपी',
+                hashtags: ['#SahyadriMart'],
+                call_to_action: 'अभी ऑर्डर करें',
+              },
+            },
+          ],
+        })
+      }
+      return Promise.resolve({ data: [{ id: 10, name: 'Indrayani Rice', current_stock: 25, unit: 'kg' }] })
+    })
+
+    render(
+      <MemoryRouter>
+        <SocialGenerator />
+      </MemoryRouter>
+    )
+
+    fireEvent.click(await screen.findByRole('tab', { name: /Reel & Video Generator/i }))
+    fireEvent.change(await screen.findByLabelText('Output Language'), { target: { value: 'Hindi' } })
+    expect(screen.getByText(/पोस्टर और कैप्शन जनरेटर/i)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: /Generation History/i }))
+    expect(await screen.findByText(/Instagram · Indrayani Rice/i)).toBeInTheDocument()
+  })
+
+  it('renders Settings page without any AI-related diagnostics', async () => {
+    mockGet.mockResolvedValueOnce({
+      data: {
+        status: 'ok',
+        database: 'connected',
+        ocr: { gemini_vision: { configured: true, model: 'gemini-3.5-flash-lite' }, tesseract: { available: true, version: '5.3' }, pdf_support: true },
+      },
+    })
+
+    render(
+      <MemoryRouter>
+        <Settings />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByText('Online')).toBeInTheDocument()
+    expect(screen.getByText('Sahyadri Mart')).toBeInTheDocument()
+    expect(screen.queryByText(/Gemini/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Tesseract/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/OCR/i)).not.toBeInTheDocument()
   })
 })

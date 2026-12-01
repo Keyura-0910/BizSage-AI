@@ -301,9 +301,15 @@ npm run dev
 | `SERVE_FRONTEND` | Serve `frontend/dist` from FastAPI | `false` |
 | `DATABASE_URL` | SQLAlchemy database connection URL (SQLite or PostgreSQL) | `sqlite:///./backend/business_assistant.db` |
 | `LLM_PROVIDER` | `gemini` or `openai` | `gemini` |
+<<<<<<< HEAD
 | `GEMINI_API_KEY` / `LLM_API_KEY` | API key for Gemini Vision & LLM text | *(blank = deterministic fallback)* |
 | `GEMINI_MODEL` | Gemini model ID | `gemini-3.5-flash-lite` (Free tier) |
 | `IMAGEN_MODEL` | Google Imagen model ID (paid tier only) | `imagen-3.0-generate-002` |
+=======
+| `GEMINI_API_KEY` / `LLM_API_KEY` | API key for Gemini Vision, LLM text, & Imagen | *(blank = deterministic fallback)* |
+| `GEMINI_MODEL` | Gemini model ID | `gemini-3.5-flash-LITE` |
+| `IMAGEN_MODEL` | Google Imagen model ID | `imagen-3.0-generate-002` |
+>>>>>>> 11df4ad (Enhance BizSage AI features and receipt processing)
 | `OPENAI_MODEL` | OpenAI model ID (when `LLM_PROVIDER=openai`) | `gpt-4o-mini` |
 | `TESSERACT_CMD` | Explicit path to `tesseract` binary | Auto-detected (`/usr/bin/tesseract` in Docker) |
 | `MAX_RECEIPT_FILE_SIZE_MB` | Maximum receipt upload size in MB | `10` |
