@@ -40,6 +40,7 @@ class Business(Base):
     receipts = relationship("Receipt", back_populates="business", cascade="all, delete-orphan")
     transactions = relationship("Transaction", back_populates="business", cascade="all, delete-orphan")
     expenses = relationship("Expense", back_populates="business", cascade="all, delete-orphan")
+    social_generations = relationship("SocialGeneration", back_populates="business", cascade="all, delete-orphan")
     inventory_movements = relationship(
         "InventoryMovement", back_populates="business", cascade="all, delete-orphan"
     )
@@ -207,3 +208,22 @@ class InventoryMovement(Base):
 
     business = relationship("Business", back_populates="inventory_movements")
     product = relationship("Product", back_populates="inventory_movements")
+
+
+class SocialGeneration(Base):
+    __tablename__ = "social_generations"
+
+    id = Column(Integer, primary_key=True, index=True)
+    business_id = Column(Integer, ForeignKey("businesses.id", ondelete="CASCADE"), nullable=False, index=True)
+    product_id = Column(Integer, ForeignKey("products.id", ondelete="SET NULL"), nullable=True, index=True)
+
+    generation_type = Column(String(20), nullable=False, index=True)  # caption | poster | reel
+    platform = Column(String(40), nullable=False, index=True)
+    language = Column(String(30), default="English", nullable=False)
+    tone = Column(String(40), nullable=True)
+    title = Column(String(255), nullable=False)
+    summary = Column(Text, nullable=True)
+    payload_json = Column(Text, nullable=False)
+    created_at = Column(DateTime, server_default=func.now(), index=True)
+
+    business = relationship("Business", back_populates="social_generations")

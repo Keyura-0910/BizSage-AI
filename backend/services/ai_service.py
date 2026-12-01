@@ -10,6 +10,7 @@ AI / LLM Service
 """
 import os
 import re
+import time
 import json
 import logging
 import warnings
@@ -56,7 +57,7 @@ def _get_llm_config() -> Tuple[str, str, str]:
         api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
     if not api_key and provider == "openai":
         api_key = (os.getenv("OPENAI_API_KEY") or "").strip()
-    model = (os.getenv("GEMINI_MODEL") or "gemini-2.5-flash").strip()
+    model = (os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite").strip()
     return provider, api_key, model
 
 
@@ -71,6 +72,63 @@ DEMO_MODE = is_demo_mode()
 
 # ─────────────────── Low-level LLM Calls ───────────────────
 
+DEFAULT_GEMINI_FALLBACKS = ("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-4-hydrogen")
+
+
+def _is_transient_gemini_error(exc: Exception) -> bool:
+    msg = f"{type(exc).__name__} {exc}".lower()
+    transient_markers = (
+        "503", "429", "502", "504",
+        "unavailable", "resource_exhausted", "overloaded",
+        "high demand", "rate limit", "temporarily", "timeout",
+    )
+    return any(m in msg for m in transient_markers)
+
+
+def _get_gemini_model_chain(primary_model: str) -> list:
+    env_fallbacks = [
+        m.strip() for m in (os.getenv("GEMINI_FALLBACK_MODELS") or "").split(",") if m.strip()
+    ]
+    candidates = [primary_model] + (env_fallbacks or list(DEFAULT_GEMINI_FALLBACKS))
+    seen = set()
+    chain = []
+    for m in candidates:
+        if m and m not in seen:
+            seen.add(m)
+            chain.append(m)
+    return chain
+
+
+def call_gemini_with_retry(client: Any, primary_model: str, contents: Any, config: Any) -> Tuple[Any, str]:
+    """Call Gemini generate_content with short backoff retries and fallback models on 503/429 spikes."""
+    models = _get_gemini_model_chain(primary_model)
+    last_exc: Optional[Exception] = None
+    for idx, model_name in enumerate(models):
+        for attempt in range(2):
+            try:
+                resp = client.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                    config=config,
+                )
+                return resp, model_name
+            except Exception as exc:
+                last_exc = exc
+                if not _is_transient_gemini_error(exc):
+                    raise
+                logger.warning(
+                    "Gemini transient error on %s (attempt %d): %s",
+                    model_name,
+                    attempt + 1,
+                    exc,
+                )
+                if attempt == 0:
+                    time.sleep(0.8)
+        if idx < len(models) - 1:
+            time.sleep(0.4)
+    raise last_exc  # type: ignore[misc]
+
+
 def _call_gemini(prompt: str, api_key: str, model: str) -> str:
     logging.getLogger("google.genai").setLevel(logging.ERROR)
     warnings.filterwarnings("ignore", message=".*AFC.*")
@@ -79,8 +137,9 @@ def _call_gemini(prompt: str, api_key: str, model: str) -> str:
     from google.genai import types
 
     client = genai.Client(api_key=api_key)
-    response = client.models.generate_content(
-        model=model,
+    response, _ = call_gemini_with_retry(
+        client=client,
+        primary_model=model,
         contents=prompt,
         config=types.GenerateContentConfig(
             temperature=0.3,

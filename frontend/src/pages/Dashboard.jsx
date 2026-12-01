@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  IndianRupee, ShoppingBag, PackageCheck, TrendingUp,
+  IndianRupee, DollarSign, Euro, PoundSterling, ShoppingBag, PackageCheck, TrendingUp,
   AlertTriangle, Receipt, Upload
 } from 'lucide-react'
 import {
@@ -18,6 +18,31 @@ import EmptyState from '../components/EmptyState'
 import toast from 'react-hot-toast'
 
 const COLORS = ['#4f46e5', '#10b981', '#f59e0b', '#ec4899', '#06b6d4', '#8b5cf6']
+
+const CURRENCY_ICONS = {
+  INR: IndianRupee,
+  USD: DollarSign,
+  EUR: Euro,
+  GBP: PoundSterling,
+}
+
+function formatShortDate(raw) {
+  if (!raw || typeof raw !== 'string') return raw || ''
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    const dt = new Date(`${raw}T00:00:00`)
+    if (!Number.isNaN(dt.getTime())) {
+      return dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+    }
+  }
+  return raw
+}
+
+function formatCompactMoney(val, symbol) {
+  const num = Number(val || 0)
+  if (Math.abs(num) >= 1_000_000) return `${symbol}${(num / 1_000_000).toFixed(1)}M`
+  if (Math.abs(num) >= 1_000) return `${symbol}${(num / 1_000).toFixed(num % 1000 === 0 ? 0 : 1)}k`
+  return `${symbol}${Math.round(num)}`
+}
 
 export default function Dashboard() {
   const { activeBusiness, currencySymbol } = useBusiness()
@@ -62,12 +87,16 @@ export default function Dashboard() {
   const nearingStockout = data?.nearing_stockout || []
   const invOverview = data?.inventory_overview || {}
 
+  const CurrencyIcon = CURRENCY_ICONS[activeBusiness?.currency] || IndianRupee
+  const fmtMoney = (n) => `${currencySymbol}${Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`
+
   const seriesData = granularity === 'weekly'
-    ? (data?.weekly_sales || []).map((w) => ({ label: w.week_start, amount: w.amount }))
+    ? (data?.weekly_sales || []).map((w) => ({ label: formatShortDate(w.week_start), amount: w.amount }))
     : granularity === 'monthly'
       ? (data?.monthly_sales || []).map((m) => ({ label: m.month, amount: m.amount }))
-      : (data?.daily_sales || []).map((d) => ({ label: d.date, amount: d.amount }))
+      : (data?.daily_sales || []).map((d) => ({ label: formatShortDate(d.date), amount: d.amount }))
 
+  const categoryTotalSum = salesByCategory.reduce((acc, c) => acc + Number(c.total || 0), 0)
   const isEmpty = summary.num_transactions === 0 && summary.total_revenue === 0
 
   return (
@@ -116,10 +145,10 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KPICard
           title="Total Revenue"
-          value={`${currencySymbol}${Number(summary.total_revenue || 0).toLocaleString()}`}
-          subtitle={`Avg ${currencySymbol}${Number(summary.avg_transaction_value || 0).toLocaleString()} / tx`}
+          value={fmtMoney(summary.total_revenue)}
+          subtitle={`Avg ${fmtMoney(summary.avg_transaction_value)} / tx`}
           trend={summary.sales_growth_pct}
-          icon={IndianRupee}
+          icon={CurrencyIcon}
           accent="primary"
         />
         <KPICard
@@ -131,15 +160,15 @@ export default function Dashboard() {
         />
         <KPICard
           title="Products Sold"
-          value={Number(summary.total_products_sold || 0).toLocaleString()}
+          value={Number(summary.total_products_sold || 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}
           subtitle={`${invOverview.total_skus || 0} active SKUs in stock`}
           icon={ShoppingBag}
           accent="amber"
         />
         <KPICard
           title="Est. Net Profit"
-          value={`${currencySymbol}${Number(summary.estimated_profit || 0).toLocaleString()}`}
-          subtitle={`Expenses: ${currencySymbol}${Number(summary.total_expenses || 0).toLocaleString()}`}
+          value={fmtMoney(summary.estimated_profit)}
+          subtitle={`Expenses: ${fmtMoney(summary.total_expenses)}`}
           icon={TrendingUp}
           accent={(summary.estimated_profit || 0) >= 0 ? 'emerald' : 'rose'}
         />
@@ -162,7 +191,7 @@ export default function Dashboard() {
           {/* Sales Trend + Category Revenue */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <div className="card lg:col-span-2">
-              <div className="flex items-center justify-between mb-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div>
                   <h2 className="text-sm font-bold text-slate-900">Sales Trend</h2>
                   <p className="text-xs text-slate-500">Switch between daily, weekly, and monthly revenue</p>
@@ -183,42 +212,86 @@ export default function Dashboard() {
               </div>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={seriesData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                    <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 11 }} />
-                    <Tooltip formatter={(val) => `${currencySymbol}${Number(val).toLocaleString()}`} />
-                    <Area type="monotone" dataKey="amount" stroke="#4f46e5" fill="#eef2ff" strokeWidth={2} />
+                  <AreaChart data={seriesData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="salesAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.28} />
+                        <stop offset="95%" stopColor="#4f46e5" stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748b' }} tickLine={false} axisLine={false} />
+                    <YAxis
+                      tick={{ fontSize: 11, fill: '#64748b' }}
+                      tickLine={false}
+                      axisLine={false}
+                      width={56}
+                      tickFormatter={(v) => formatCompactMoney(v, currencySymbol)}
+                    />
+                    <Tooltip
+                      formatter={(val) => [fmtMoney(val), 'Revenue']}
+                      contentStyle={{ borderRadius: '12px', borderColor: '#e2e8f0', fontSize: '12px' }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="amount"
+                      stroke="#4f46e5"
+                      fill="url(#salesAreaGrad)"
+                      strokeWidth={2.5}
+                      activeDot={{ r: 5, fill: '#4f46e5' }}
+                    />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
-            <div className="card">
+            <div className="card flex flex-col">
               <h2 className="text-sm font-bold text-slate-900 mb-1">Revenue by Category</h2>
-              <p className="text-xs text-slate-500 mb-3">Sales share across categories</p>
+              <p className="text-xs text-slate-500 mb-2">Sales share across categories</p>
               {salesByCategory.length === 0 ? (
                 <p className="text-xs text-slate-400 py-16 text-center">No categorized sales yet.</p>
               ) : (
-                <div className="h-64">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={salesByCategory}
-                        dataKey="total"
-                        nameKey="category"
-                        cx="50%"
-                        cy="50%"
-                        outerRadius={75}
-                        label={({ category }) => category}
-                      >
-                        {salesByCategory.map((_, i) => (
-                          <Cell key={i} fill={COLORS[i % COLORS.length]} />
-                        ))}
-                      </Pie>
-                      <Tooltip formatter={(val) => `${currencySymbol}${Number(val).toLocaleString()}`} />
-                    </PieChart>
-                  </ResponsiveContainer>
+                <div className="flex-1 flex flex-col justify-between gap-2">
+                  <div className="h-44">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={salesByCategory}
+                          dataKey="total"
+                          nameKey="category"
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={44}
+                          outerRadius={72}
+                          paddingAngle={2}
+                        >
+                          {salesByCategory.map((_, i) => (
+                            <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                          ))}
+                        </Pie>
+                        <Tooltip formatter={(val) => fmtMoney(val)} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div className="space-y-1.5 text-xs pt-1 border-t border-slate-100">
+                    {salesByCategory.slice(0, 5).map((cat, i) => {
+                      const pct = categoryTotalSum > 0 ? Math.round((Number(cat.total) / categoryTotalSum) * 100) : 0
+                      return (
+                        <div key={cat.category} className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-2 text-slate-700 truncate">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0"
+                              style={{ backgroundColor: COLORS[i % COLORS.length] }}
+                            />
+                            <span className="truncate font-medium">{cat.category}</span>
+                          </span>
+                          <span className="text-slate-600 font-semibold shrink-0">
+                            {pct}% · {formatCompactMoney(cat.total, currencySymbol)}
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
                 </div>
               )}
             </div>
@@ -231,11 +304,17 @@ export default function Dashboard() {
               <p className="text-xs text-slate-500 mb-4">Top performers in the selected window</p>
               <div className="h-60">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={topProducts.slice(0, 6)} layout="vertical">
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                    <XAxis type="number" tick={{ fontSize: 11 }} />
-                    <YAxis type="category" dataKey="product_name" width={110} tick={{ fontSize: 11 }} />
-                    <Tooltip formatter={(val) => `${currencySymbol}${Number(val).toLocaleString()}`} />
+                  <BarChart data={topProducts.slice(0, 6)} layout="vertical" margin={{ top: 0, right: 16, left: 0, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                    <XAxis
+                      type="number"
+                      tick={{ fontSize: 11, fill: '#64748b' }}
+                      tickLine={false}
+                      axisLine={false}
+                      tickFormatter={(v) => formatCompactMoney(v, currencySymbol)}
+                    />
+                    <YAxis type="category" dataKey="product_name" width={120} tick={{ fontSize: 11, fill: '#334155' }} tickLine={false} axisLine={false} />
+                    <Tooltip formatter={(val) => [fmtMoney(val), 'Revenue']} />
                     <Bar dataKey="total_revenue" fill="#4f46e5" radius={[0, 6, 6, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -259,8 +338,8 @@ export default function Dashboard() {
                     {leastProducts.slice(0, 6).map((p) => (
                       <tr key={p.product_name}>
                         <td className="py-2 font-medium text-slate-800">{p.product_name}</td>
-                        <td className="py-2 text-right">{p.total_quantity}</td>
-                        <td className="py-2 text-right">{currencySymbol}{Number(p.total_revenue).toLocaleString()}</td>
+                        <td className="py-2 text-right">{Number(p.total_quantity || 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                        <td className="py-2 text-right">{fmtMoney(p.total_revenue)}</td>
                         <td className="py-2 text-right text-slate-500">{p.current_stock ?? '—'}</td>
                       </tr>
                     ))}

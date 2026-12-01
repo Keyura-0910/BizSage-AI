@@ -123,7 +123,13 @@ export default function Receipts() {
 
       const d = res.data
       if (!d.success || !d.structured_data) {
-        setOcrError(d.error || 'Could not extract receipt data. You can enter details manually below.')
+      const errorMessage = d.error || '';
+
+  setOcrError(
+    errorMessage.includes('503') || errorMessage.includes('UNAVAILABLE')
+      ? 'Receipt processing is temporarily unavailable. Please try again in a few moments.'
+      : 'Unable to extract receipt details. Please try again or enter the details manually.'
+  );
         setUploadMeta({
           upload_id: d.upload_id,
           file_hash: d.file_hash,
@@ -182,9 +188,19 @@ export default function Receipts() {
       })
       toast.success('Receipt processed! Review and confirm details.')
     } catch (err) {
-      const msg = err.response?.data?.detail?.message || err.response?.data?.detail || 'Upload or OCR failed'
-      setOcrError(msg)
-      toast.error(msg)
+      // const msg = err.response?.data?.detail?.message || err.response?.data?.detail || 'Upload or OCR failed'
+      // setOcrError(msg)
+      // toast.error(msg)
+      const status = err.response?.status;
+
+const msg = status === 503
+  ? 'Receipt processing is temporarily unavailable. Please try again shortly.'
+  : status === 429
+    ? 'Too many requests. Please wait a moment and try again.'
+    : 'Unable to process receipt. Please try again.';
+
+setOcrError(msg);
+toast.error(msg);
     } finally {
       setProcessing(false)
     }
@@ -364,13 +380,13 @@ export default function Receipts() {
           ocrStatus && (
             <div className="flex items-center gap-2 text-xs px-3 py-1.5 rounded-xl bg-white border border-slate-200">
               <Scan size={14} className="text-primary-600" />
-              <span>
+              {/* <span>
                 Gemini Vision: <strong>{ocrStatus.gemini_vision?.configured ? 'Configured' : 'Not set'}</strong>
                 {' · '}
                 Tesseract: <strong>{ocrStatus.tesseract?.available ? 'Ready' : 'Not installed'}</strong>
                 {' · '}
                 PDF: <strong>{ocrStatus.pdf_support ? 'Ready' : 'Off'}</strong>
-              </span>
+              </span> */}
             </div>
           )
         }
@@ -440,7 +456,7 @@ export default function Receipts() {
         {processing && (
           <div className="max-w-md mx-auto mt-5 space-y-2">
             <div className="flex justify-between text-xs text-slate-600 font-medium">
-              <span>Running OpenCV preprocessing & OCR...</span>
+              <span>Processing</span>
               <span>{uploadProgress}%</span>
             </div>
             <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">

@@ -30,7 +30,7 @@ describe('Receipts OCR & Confirmation Workflow', () => {
       if (url === '/receipts/ocr-status') {
         return Promise.resolve({
           data: {
-            gemini_vision: { configured: false, model: 'gemini-2.5-flash' },
+            gemini_vision: { configured: false, model: 'gemini-3.5-flash-lite' },
             tesseract: { available: false },
             pdf_support: true,
           },
@@ -89,7 +89,7 @@ describe('Receipts OCR & Confirmation Workflow', () => {
               raw_ocr_text: 'Sunrise Store Basmati Rice 2 x 60 = 120',
               overall_confidence: 92,
               uncertain_fields: [],
-              ocr_engine: 'gemini:gemini-2.5-flash',
+              ocr_engine: 'gemini:gemini--flash',
             },
           },
         })

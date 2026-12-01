@@ -40,6 +40,7 @@ from routes.inventory import router as inventory_router
 from routes.campaigns import router as campaigns_router, canonical_router as canonical_campaigns_router
 from routes.social import router as social_router, canonical_router as canonical_social_router
 from routes.posters import router as posters_router, canonical_router as canonical_posters_router
+from routes.reels import router as reels_router, canonical_router as canonical_reels_router
 from routes.purchases import router as purchases_router
 
 # ── create tables & apply safe migrations on startup ──
@@ -101,7 +102,12 @@ app.include_router(canonical_campaigns_router, prefix=API_PREFIX)
 app.include_router(social_router, prefix=API_PREFIX)
 app.include_router(canonical_social_router, prefix=API_PREFIX)
 app.include_router(posters_router, prefix=API_PREFIX)
+
+
+
 app.include_router(canonical_posters_router, prefix=API_PREFIX)
+app.include_router(reels_router, prefix=API_PREFIX)
+app.include_router(canonical_reels_router, prefix=API_PREFIX)
 app.include_router(purchases_router, prefix=API_PREFIX)
 
 

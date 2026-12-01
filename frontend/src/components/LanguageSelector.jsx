@@ -7,7 +7,7 @@ export const SUPPORTED_LANGUAGES = [
   { value: 'Marathi', label: 'Marathi (मराठी)' },
 ]
 
-export default function LanguageSelector({ value, onChange, className = '' }) {
+export default function LanguageSelector({ value, onChange, languages = SUPPORTED_LANGUAGES, className = '' }) {
   return (
     <div className={`inline-flex items-center gap-2 ${className}`}>
       <Globe size={15} className="text-slate-500 shrink-0" />
@@ -17,7 +17,7 @@ export default function LanguageSelector({ value, onChange, className = '' }) {
         value={value || 'English'}
         onChange={(e) => onChange(e.target.value)}
       >
-        {SUPPORTED_LANGUAGES.map((l) => (
+        {languages.map((l) => (
           <option key={l.value} value={l.value}>
             {l.label}
           </option>

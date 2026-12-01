@@ -20,18 +20,28 @@ from services.ai_service import (
 
 logger = logging.getLogger(__name__)
 
-VALID_PLATFORMS = ("Instagram", "Facebook", "WhatsApp", "LinkedIn")
+VALID_PLATFORMS = ("Instagram", "Facebook", "WhatsApp", "LinkedIn", "YouTube", "X")
 
 PLATFORM_BEHAVIOR = {
     "Instagram": "Visual, engaging caption with hook, product benefits, 5-8 relevant hashtags, and punchy CTA.",
     "Facebook": "Audience-friendly promotional post with clear product description, offer details, and community CTA.",
     "WhatsApp": "Concise, high-clarity direct customer message suitable for broadcast/status with offer & quick-reply CTA.",
     "LinkedIn": "Professional B2B/business update highlighting quality, value proposition, and business-oriented CTA.",
+    "YouTube": "Compelling video/Shorts title & description with value hook, product details, subscribe CTA, and searchable tags.",
+    "X": "Crisp, punchy micro-post under 280 characters with strong hook, clear offer, and 2-3 high-signal hashtags.",
 }
 
 
 def _normalize_platform(platform: str) -> str:
     p = (platform or "Instagram").strip().lower()
+    aliases = {
+        "youtube shorts": "YouTube",
+        "yt": "YouTube",
+        "twitter": "X",
+        "x (twitter)": "X",
+    }
+    if p in aliases:
+        return aliases[p]
     for vp in VALID_PLATFORMS:
         if vp.lower() == p:
             return vp
@@ -60,6 +70,10 @@ def _build_hashtags(business: Business, product: Optional[Product], platform: st
         tags.extend(["#SmallBusiness", "#RetailGrowth"])
     elif platform == "Instagram":
         tags.extend(["#TrendingNow", "#SpecialOffer"])
+    elif platform == "YouTube":
+        tags.extend(["#Shorts", "#MustWatch"])
+    elif platform == "X":
+        tags.extend(["#Deals", "#LocalBusiness"])
     # Deduplicate preserving order
     seen = set()
     out = []
@@ -184,6 +198,21 @@ def _deterministic_social_content(
                 f"{hashtag_line}"
             )
             cta = "Visit our store or send us a message to claim yours."
+        elif platform == "YouTube":
+            short = f"{prod_label}{price_str} at {business.business_name} | {offer_str or objective} {hashtag_line}"
+            detailed = (
+                f"Welcome to {business.business_name}! Today we are spotlighting {prod_label}{price_str}.{camp_clause}\n"
+                f"Ideal for {target_audience} — {objective}.{offer_clause}\n"
+                f"Subscribe and message us to order!\n{hashtag_line}"
+            )
+            cta = "Like, subscribe, and visit our store or DM to order!"
+        elif platform == "X":
+            short = f"{business.business_name}: {prod_label}{price_str}.{offer_clause} {' '.join(hashtags[:3])}"[:275]
+            detailed = (
+                f"{prod_label}{price_str} now at {business.business_name}!{camp_clause}{offer_clause} "
+                f"Built for {target_audience}. {' '.join(hashtags[:4])}"
+            )
+            cta = "Reply or DM us to reserve yours today!"
         else:  # Instagram
             short = f"Spotlight on {prod_label}{price_str} at {business.business_name}!{offer_clause} {hashtag_line}"
             detailed = (

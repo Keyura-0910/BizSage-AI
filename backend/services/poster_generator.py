@@ -37,6 +37,8 @@ POSTER_LAYOUTS: Dict[str, Dict[str, Any]] = {
     "facebook_post": {"platform": "Facebook", "width": 1200, "height": 630, "aspect": "16:9", "label": "Facebook Post (1200×630)"},
     "whatsapp_promo": {"platform": "WhatsApp", "width": 1080, "height": 1350, "aspect": "3:4", "label": "WhatsApp Promo (1080×1350)"},
     "linkedin_post": {"platform": "LinkedIn", "width": 1200, "height": 628, "aspect": "16:9", "label": "LinkedIn Post (1200×628)"},
+    "youtube_thumbnail": {"platform": "YouTube", "width": 1280, "height": 720, "aspect": "16:9", "label": "YouTube Thumbnail (1280×720)"},
+    "x_post": {"platform": "X", "width": 1200, "height": 675, "aspect": "16:9", "label": "X (Twitter) Post (1200×675)"},
 }
 
 DEFAULT_LAYOUT_FOR_PLATFORM = {
@@ -44,6 +46,10 @@ DEFAULT_LAYOUT_FOR_PLATFORM = {
     "facebook": "facebook_post",
     "whatsapp": "whatsapp_promo",
     "linkedin": "linkedin_post",
+    "youtube": "youtube_thumbnail",
+    "youtube shorts": "instagram_story",
+    "x": "x_post",
+    "twitter": "x_post",
 }
 
 DESIGN_STYLES: Dict[str, Dict[str, Any]] = {
@@ -105,8 +111,30 @@ DESIGN_STYLES: Dict[str, Dict[str, Any]] = {
 }
 
 
-def _load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
-    candidates = (
+def _has_devanagari(text: Optional[str]) -> bool:
+    return bool(text and any("\u0900" <= ch <= "\u097F" for ch in text))
+
+
+def _load_font(size: int, bold: bool = False, devanagari: bool = False) -> ImageFont.FreeTypeFont:
+    dev_candidates = (
+        [
+            r"C:\Windows\Fonts\NirmalaB.ttf",
+            r"C:\Windows\Fonts\Nirmala.ttf",
+            r"C:\Windows\Fonts\mangalb.ttf",
+            r"C:\Windows\Fonts\mangal.ttf",
+            "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf",
+            "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
+            "/usr/share/fonts/truetype/lohit-devanagari/Lohit-Devanagari.ttf",
+        ]
+        if bold
+        else [
+            r"C:\Windows\Fonts\Nirmala.ttf",
+            r"C:\Windows\Fonts\mangal.ttf",
+            "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
+            "/usr/share/fonts/truetype/lohit-devanagari/Lohit-Devanagari.ttf",
+        ]
+    )
+    candidates = (dev_candidates if devanagari else []) + (
         [
             r"C:\Windows\Fonts\arialbd.ttf",
             r"C:\Windows\Fonts\segoeuib.ttf",
@@ -150,27 +178,33 @@ def _try_generate_imagen_background(
     provider, api_key, _ = _get_llm_config()
     if not api_key or provider != "gemini":
         return None
-    imagen_model = (os.getenv("IMAGEN_MODEL") or "imagen-3.0-generate-002").strip()
+    env_model = (os.getenv("GEMINI_IMAGE_MODEL") or os.getenv("IMAGEN_MODEL") or "").strip()
+    candidates = [m for m in (env_model, "gemini-nano-banana-2.1", "gemini-3.1-flash-lite-image") if m and "imagen-3.0" not in m]
     try:
         from google import genai
         from google.genai import types
 
         client = genai.Client(api_key=api_key)
-        valid_ar = aspect_ratio if aspect_ratio in ("1:1", "16:9", "9:16", "4:3", "3:4") else "1:1"
-        resp = client.models.generate_images(
-            model=imagen_model,
-            prompt=prompt,
-            config=types.GenerateImagesConfig(
-                number_of_images=1,
-                aspect_ratio=valid_ar,
-                output_mime_type="image/png",
-            ),
-        )
-        if resp and getattr(resp, "generated_images", None):
-            img_bytes = resp.generated_images[0].image.image_bytes
-            return Image.open(BytesIO(img_bytes)).convert("RGB")
+        for img_model in candidates:
+            try:
+                resp = client.models.generate_content(
+                    model=img_model,
+                    contents=f"{prompt} Aspect ratio {aspect_ratio}.",
+                    config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
+                )
+                cands = getattr(resp, "candidates", None) or []
+                for cand in cands:
+                    parts = getattr(getattr(cand, "content", None), "parts", None) or []
+                    for part in parts:
+                        inline = getattr(part, "inline_data", None)
+                        if inline and getattr(inline, "data", None):
+                            return Image.open(BytesIO(inline.data)).convert("RGB")
+            except Exception as exc:
+                logger.info("AI image background skipped on %s (%s); using programmatic engine.", img_model, exc)
+                if "429" in str(exc) or "RESOURCE_EXHAUSTED" in str(exc):
+                    break
     except Exception as e:
-        logger.warning("Imagen background generation unavailable (%s); rendering programmatic poster.", e)
+        logger.info("AI image background unavailable (%s); rendering programmatic poster.", e)
     return None
 
 
@@ -244,13 +278,19 @@ def _render_poster_image(
     inner_w = width - 2 * inner_x
     scale = min(width, height) / 1080.0
 
-    font_brand = _load_font(max(22, int(28 * scale)), bold=True)
-    font_sub = _load_font(max(16, int(20 * scale)), bold=False)
-    font_badge = _load_font(max(20, int(26 * scale)), bold=True)
-    font_head = _load_font(max(32, int(52 * scale)), bold=True)
-    font_prod = _load_font(max(22, int(30 * scale)), bold=True)
-    font_body = _load_font(max(18, int(24 * scale)), bold=False)
-    font_cta = _load_font(max(20, int(26 * scale)), bold=True)
+    font_brand = _load_font(max(22, int(28 * scale)), bold=True, devanagari=_has_devanagari(business_name))
+    font_sub = _load_font(max(16, int(20 * scale)), bold=False, devanagari=_has_devanagari(business_type) or _has_devanagari(contact_text))
+    font_badge = _load_font(max(20, int(26 * scale)), bold=True, devanagari=_has_devanagari(offer_text))
+    font_head = _load_font(max(32, int(52 * scale)), bold=True, devanagari=_has_devanagari(headline))
+    font_prod = _load_font(max(22, int(30 * scale)), bold=True, devanagari=_has_devanagari(product_line))
+    font_body = _load_font(max(18, int(24 * scale)), bold=False, devanagari=_has_devanagari(details_text))
+    font_cta = _load_font(max(20, int(26 * scale)), bold=True, devanagari=_has_devanagari(cta_text))
+
+
+
+
+
+
 
     curr_y = pad + int(height * 0.05)
 
@@ -374,12 +414,35 @@ def generate_promotional_poster(
         price_part = f" — {sym}{product.selling_price:,.2f}" if product.selling_price is not None else ""
         product_line = f"{product.name}{price_part}"
 
+    _BIZ_TYPE_I18N = {
+        "Hindi": {
+            "grocery": "किराना स्टोर",
+            "clothing": "कपड़ों का शोरूम",
+            "restaurant": "रेस्टोरेंट",
+            "retail": "रिटेल स्टोर",
+            "other": "व्यापार",
+        },
+        "Marathi": {
+            "grocery": "किराणा दुकान",
+            "clothing": "कपड्यांचे दालन",
+            "restaurant": "रेस्टॉरंट",
+            "retail": "रिटेल दुकान",
+            "other": "व्यवसाय",
+        },
+    }
+    btype_display = _BIZ_TYPE_I18N.get(lang, {}).get((business.business_type or "").lower(), business.business_type)
+
     offer_text = (promotional_offer or camp.get("suggested_discount") or "").strip() or None
-    final_headline = (
-        (headline or "").strip()
-        or (camp.get("campaign_title") or "").strip()
-        or (f"Spotlight: {product.name}" if product else f"Special Deals at {business.business_name}")
-    )
+    if (headline or "").strip():
+        final_headline = headline.strip()
+    elif (camp.get("campaign_title") or "").strip():
+        final_headline = camp["campaign_title"].strip()
+    elif lang == "Hindi":
+        final_headline = f"विशेष आकर्षण: {product.name}" if product else f"{business.business_name} पर खास ऑफ़र"
+    elif lang == "Marathi":
+        final_headline = f"विशेष आकर्षण: {product.name}" if product else f"{business.business_name} मध्ये खास सवलत"
+    else:
+        final_headline = f"Spotlight: {product.name}" if product else f"Special Deals at {business.business_name}"
     audience = (target_audience or camp.get("target_audience") or "").strip()
     objective = (marketing_objective or camp.get("campaign_objective") or "").strip()
 
@@ -387,14 +450,28 @@ def generate_promotional_poster(
     if objective:
         detail_parts.append(objective)
     if audience:
-        detail_parts.append(f"For: {audience}")
+        prefix = "लक्ष्य:" if lang == "Hindi" else ("ग्राहक:" if lang == "Marathi" else "For:")
+        detail_parts.append(f"{prefix} {audience}")
     if camp.get("campaign_duration"):
-        detail_parts.append(f"Valid: {camp['campaign_duration']}")
-    details_text = " · ".join(detail_parts) or f"Fresh quality {business.business_type} essentials available now."
+        v_prefix = "अवधि:" if lang == "Hindi" else ("कालावधी:" if lang == "Marathi" else "Valid:")
+        detail_parts.append(f"{v_prefix} {camp['campaign_duration']}")
+    if detail_parts:
+        details_text = " · ".join(detail_parts)
+    elif lang == "Hindi":
+        details_text = f"{business.business_name} पर गुणवत्तापूर्ण {btype_display} उत्पाद अब उपलब्ध हैं।"
+    elif lang == "Marathi":
+        details_text = f"{business.business_name} मध्ये दर्जेदार {btype_display} उत्पादने आता उपलब्ध आहेत."
+    else:
+        details_text = f"Fresh quality {business.business_type} essentials available now."
 
-    cta_text = (call_to_action or "").strip() or (
-        "Order on WhatsApp Now" if layout_cfg["platform"] == "WhatsApp" else "Visit Us or Message to Order"
-    )
+    if (call_to_action or "").strip():
+        cta_text = call_to_action.strip()
+    elif lang == "Hindi":
+        cta_text = "व्हाट्सएप पर अभी ऑर्डर करें" if layout_cfg["platform"] == "WhatsApp" else "अभी संपर्क करें या स्टोर पर आएं"
+    elif lang == "Marathi":
+        cta_text = "व्हॉट्सअॅपवर आत्ताच ऑर्डर करा" if layout_cfg["platform"] == "WhatsApp" else "आजच संपर्क साधा किंवा भेट द्या"
+    else:
+        cta_text = "Order on WhatsApp Now" if layout_cfg["platform"] == "WhatsApp" else "Visit Us or Message to Order"
     contact_text = (contact_info or "").strip() or (
         f"{business.business_name} · {business.location}" if business.location else business.business_name
     )
@@ -412,7 +489,7 @@ def generate_promotional_poster(
         height=layout_cfg["height"],
         palette=palette,
         business_name=business.business_name,
-        business_type=business.business_type,
+        business_type=btype_display,
         headline=final_headline,
         product_line=product_line,
         offer_text=offer_text,
