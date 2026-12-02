@@ -42,6 +42,7 @@ from routes.social import router as social_router, canonical_router as canonical
 from routes.posters import router as posters_router, canonical_router as canonical_posters_router
 from routes.reels import router as reels_router, canonical_router as canonical_reels_router
 from routes.purchases import router as purchases_router
+from routes.diagnostics import router as diagnostics_router
 
 # ── create tables & apply safe migrations on startup ──
 create_tables()
@@ -109,6 +110,7 @@ app.include_router(canonical_posters_router, prefix=API_PREFIX)
 app.include_router(reels_router, prefix=API_PREFIX)
 app.include_router(canonical_reels_router, prefix=API_PREFIX)
 app.include_router(purchases_router, prefix=API_PREFIX)
+app.include_router(diagnostics_router, prefix=API_PREFIX)
 
 
 @app.get("/api/health")
